@@ -42,6 +42,7 @@ export const findRowSchema = z.looseObject({
   name: z.string().nullish(),
   tag: z.string().nullish(),
   handing: z.string().nullish(),
+  handing_din: z.string().nullish(),
   folder: z.string().nullish(),
   folder_path: z.string().nullish(),
   blueprint_discipline: z.string().nullish(),
@@ -54,9 +55,22 @@ export const findRowSchema = z.looseObject({
   width: display,
 });
 
+// The room rule's block (the API layer's room-scope rule), decoded but not advertised: the tools'
+// outputSchema stays as it is while the MCP manifest is frozen. room-scope/7 adds rules and
+// general_skip, sent only to a caller that opts in to general sheets.
+export const roomScopeSchema = z.looseObject({
+  rule_version: z.string(),
+  narrowed: z.boolean(),
+  left_out_sheets: z.record(z.string(), z.array(z.string())).nullish(),
+  redraw_skip: z.string().nullish(),
+  rules: z.array(z.string()).nullish(),
+  general_skip: z.string().nullish(),
+});
+
 export const selectResultSchema = z.looseObject({
   project_id: z.string(),
   project_name: z.string().nullish(),
+  handing_convention: z.string().nullish(),
   blueprints: z.array(blueprintRef),
   rows: z.array(findRowSchema),
   total: z.number(),
@@ -67,6 +81,7 @@ export const selectResultSchema = z.looseObject({
   total_is_partial: z.boolean(),
   notes: z.array(z.string()),
   selection: z.string().nullable(),
+  room_scope: roomScopeSchema.nullish(),
 });
 
 export const aggregateGroupSchema = z.looseObject({
@@ -98,6 +113,7 @@ export const notAdded = z.looseObject({
 export const aggregateResultSchema = z.looseObject({
   project_id: z.string(),
   project_name: z.string().nullish(),
+  handing_convention: z.string().nullish(),
   blueprints: z.array(blueprintRef),
   group_by: z.array(z.string()),
   groups: z.array(aggregateGroupSchema),
@@ -117,6 +133,7 @@ export const aggregateResultSchema = z.looseObject({
   total_is_partial: z.boolean(),
   notes: z.array(z.string()),
   selection: z.string().nullable(),
+  room_scope: roomScopeSchema.nullish(),
 });
 
 export const wallRoomSchema = z.looseObject({
@@ -167,6 +184,40 @@ export const wallSurfaceResultSchema = z.looseObject({
   }),
   notes: z.array(z.string()),
   selection: z.string().nullable(),
+});
+
+// ── wall groups (KAMAI_INTEGRITY_TOOLS on) ─────────────────────────────────────────────
+// Decoded only with the flag on. Off, the three query answers are decoded exactly as above,
+// as on develop: any wall_group / wall_groups the API sends passes through untouched.
+
+/** One wall group's share of a wall-faces room, as the API layer split it. The share's
+ * figures are display strings like the room's own; kamai-mcp never computes a split. */
+export const wallGroupShareSchema = z.looseObject({
+  wall_group: z.string().nullish(),
+  net_wall_area: display,
+  gross_wall_area: display,
+  opening_area: display,
+  wall_run: display,
+  face_count: z.number().nullish(),
+});
+
+// The wall's texture group folder; a wall surface's is its wall's, derived on every read.
+export const selectResultSchemaIntegrity = selectResultSchema.extend({
+  rows: z.array(findRowSchema.extend({ wall_group: z.string().nullish() })),
+});
+
+export const aggregateResultSchemaIntegrity = aggregateResultSchema.extend({
+  groups: z.array(aggregateGroupSchema.extend({ wall_group: z.string().nullish() })),
+});
+
+export const wallSurfaceResultSchemaIntegrity = wallSurfaceResultSchema.extend({
+  rooms: z.array(
+    wallRoomSchema.extend({
+      // Absent (or null) on a perimeter room, which has no surfaces to split; wall_groups_note says why.
+      wall_groups: z.array(wallGroupShareSchema).nullish(),
+      wall_groups_note: z.string().nullish(),
+    }),
+  ),
 });
 
 const cell = z.union([z.string(), z.number(), z.null()]);
@@ -224,6 +275,7 @@ export const inventoryBlueprintSchema = z.looseObject({
   has_scale: z.boolean(),
   scale_label: z.string().nullish(),
   scale_unconfirmed: z.boolean(),
+  scale_assumed: z.boolean().nullish(),
   units: z.string().nullish(),
   discipline: z.string().nullish(),
   // null on a not_indexed blueprint: what it holds is unknown, never "nothing".

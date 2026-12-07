@@ -5,6 +5,8 @@
     "wall_centerline",
     "wall_surface",
     "wall_surface_with_opening",
+    "exterior_wall_surface",
+    "exterior_wall_surface_with_opening",
     "opening",
     "footprint",
     "other"
@@ -348,7 +350,8 @@
     "kind",
     "name",
     "color",
-    "blueprint_discipline"
+    "blueprint_discipline",
+    "wall_group"
   ],
   "order_by": [
     "area_m2",
@@ -403,6 +406,11 @@
       "name": "folder",
       "kind": "text",
       "doc": "the immediate parent folder's name; top-level features carry 'Root'; `folder_path` is null at the root"
+    },
+    {
+      "name": "wall_group",
+      "kind": "text",
+      "doc": "the wall's texture group folder, e.g. 'Group A'; on a wall surface or a surface-with-opening piece, the group of the wall it lies on; null on every other class and where the wall has no group"
     },
     {
       "name": "ref",

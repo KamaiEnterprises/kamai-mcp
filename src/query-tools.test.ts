@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import aggregateText from "./query/__fixtures__/aggregate-text.json" with { type: "json" };
 import aggregate from "./query/__fixtures__/aggregate.json" with { type: "json" };
 import aggregateRoomScope from "./query/__fixtures__/aggregate-room-scope.json" with { type: "json" };
+import aggregateOpeningScope from "./query/__fixtures__/aggregate-opening-scope.json" with { type: "json" };
+import aggregateSubclassScope from "./query/__fixtures__/aggregate-subclass-scope.json" with { type: "json" };
 import aggregateSumNote from "./query/__fixtures__/aggregate-sum-note.json" with { type: "json" };
 import aggregateWallScope from "./query/__fixtures__/aggregate-wall-scope.json" with { type: "json" };
 import aggregateWallsAsCenterlines from "./query/__fixtures__/aggregate-walls-as-centerlines.json" with { type: "json" };
@@ -23,12 +25,14 @@ afterEach(() => vi.unstubAllGlobals());
 const clone = <T>(value: T): T => structuredClone(value);
 const P = "proj-eval";
 
-async function call(name: string, args: Record<string, unknown>, routes: Record<string, ApiReply>) {
+async function callTool(name: string, args: Record<string, unknown>, routes: Record<string, ApiReply>, integrityTools = false) {
   const calls = stubApi(routes);
-  const client = await connect({ queryTools: true });
+  const client = await connect({ queryTools: true, integrityTools });
   const result = await client.callTool({ name, arguments: args });
   return { result, calls };
 }
+
+const call = (name: string, args: Record<string, unknown>, routes: Record<string, ApiReply>) => callTool(name, args, routes);
 
 describe("request shape", () => {
   it("count_elements POSTs the filter to /query/aggregate", async () => {
@@ -43,7 +47,7 @@ describe("request shape", () => {
         method: "POST",
         path: `/v1/projects/${P}/query/aggregate`,
         query: {},
-        body: { category: "doors", room_scope: "auto", blueprint_ids: ["bp-a"], group_by: ["folder", "sub_class", "tag"], ids_per_group: 10 },
+        body: { category: "doors", room_scope: "auto", room_scope_openings: true, room_scope_redraws: true, room_scope_general: true, blueprint_ids: ["bp-a"], group_by: ["folder", "sub_class", "tag"], ids_per_group: 10 },
       },
     ]);
   });
@@ -58,7 +62,7 @@ describe("request shape", () => {
       method: "POST",
       path: `/v1/projects/${P}/query/select`,
       query: {},
-      body: { category: "rooms", name_contains: "kitchen", room_scope: "auto", order_by: [{ field: "area_m2", dir: "desc" }], limit: 20, offset: 40 },
+      body: { category: "rooms", name_contains: "kitchen", room_scope: "auto", room_scope_openings: true, room_scope_redraws: true, room_scope_general: true, order_by: [{ field: "area_m2", dir: "desc" }], limit: 20, offset: 40 },
     });
   });
 
@@ -83,7 +87,7 @@ describe("request shape", () => {
       in_folder: "Doors",
       handing: ["LH"],
       related_to: ["s3f9a2c:room-kitchen"],
-      room_scope: "auto",
+      room_scope: "auto", room_scope_openings: true, room_scope_redraws: true, room_scope_general: true,
     });
   });
 
@@ -101,7 +105,7 @@ describe("request shape", () => {
   it("refuses a call with neither project_id nor blueprint_ids, before any request", async () => {
     const { result, calls } = await call("count_elements", { category: "doors" }, {});
     expect(result.isError).toBe(true);
-    expect(errorText(result)).toBe("Pass project_id (list_blueprints lists them) or blueprint_ids.");
+    expect(errorText(result)).toBe("This needs project_id (list_blueprints lists them) or blueprint_ids.");
     expect(calls).toHaveLength(0);
   });
 
@@ -314,11 +318,11 @@ describe("where repair", () => {
   it("is applied before the request: an empty where is not sent", async () => {
     const routes = { [`POST /v1/projects/${P}/query/aggregate`]: { body: clone(aggregate) } };
     let { calls } = await call("count_elements", { project_id: P, category: "walls", where: {} }, routes);
-    expect(calls[0]!.body).toEqual({ category: "walls", room_scope: "auto" });
+    expect(calls[0]!.body).toEqual({ category: "walls", room_scope: "auto", room_scope_openings: true, room_scope_redraws: true, room_scope_general: true });
     ({ calls } = await call("count_elements", { project_id: P, category: "walls", where: '{"anyOf":[{"field":"tag","op":"eq","value":"W1"}]}' }, routes));
-    expect(calls[0]!.body).toEqual({ category: "walls", where: { any: [{ field: "tag", op: "eq", value: "W1" }] }, room_scope: "auto" });
+    expect(calls[0]!.body).toEqual({ category: "walls", where: { any: [{ field: "tag", op: "eq", value: "W1" }] }, room_scope: "auto", room_scope_openings: true, room_scope_redraws: true, room_scope_general: true });
     ({ calls } = await call("count_elements", { project_id: P, where: { or: [{ name: "id", op: "in", value: ["s1:a"] }, { field: "tag", op: "eq", value: "D1" }] } }, routes));
-    expect(calls[0]!.body).toEqual({ where: { any: [{ field: "ref", op: "in", value: ["s1:a"] }, { field: "tag", op: "eq", value: "D1" }] }, room_scope: "auto" });
+    expect(calls[0]!.body).toEqual({ where: { any: [{ field: "ref", op: "in", value: ["s1:a"] }, { field: "tag", op: "eq", value: "D1" }] }, room_scope: "auto", room_scope_openings: true, room_scope_redraws: true, room_scope_general: true });
   });
 });
 
@@ -340,16 +344,16 @@ describe("a total that is not the sum of its groups", () => {
   });
 });
 
-describe("room scope", () => {
+describe("room scope (room-scope/5)", () => {
   it("asks the API layer for the rule and passes its block and note through to the model", async () => {
     const { result, calls } = await call("count_elements", { project_id: P, category: "rooms" }, {
       [`POST /v1/projects/${P}/query/aggregate`]: { body: clone(aggregateRoomScope) },
     });
     expect(result.isError, errorText(result)).toBeFalsy();
     expect(calls).toHaveLength(1);
-    expect(calls[0]!.body).toEqual({ category: "rooms", room_scope: "auto" });
+    expect(calls[0]!.body).toEqual({ category: "rooms", room_scope: "auto", room_scope_openings: true, room_scope_redraws: true, room_scope_general: true });
     const out = structured<Record<string, any>>(result);
-    expect(out.room_scope).toMatchObject({ rule_version: "room-scope/3", narrowed: true, kind: "rooms", left_out: ["E"] });
+    expect(out.room_scope).toMatchObject({ rule_version: "room-scope/5", narrowed: true, kind: "rooms", left_out: ["E"] });
     expect(out.notes[0]).toMatch(/^Rooms are counted without the electrical sheets/);
   });
 
@@ -358,9 +362,9 @@ describe("room scope", () => {
       [`POST /v1/projects/${P}/query/aggregate`]: { body: clone(aggregateWallScope) },
     });
     expect(result.isError, errorText(result)).toBeFalsy();
-    expect(calls[0]!.body).toEqual({ category: "walls", room_scope: "auto" });
+    expect(calls[0]!.body).toEqual({ category: "walls", room_scope: "auto", room_scope_openings: true, room_scope_redraws: true, room_scope_general: true });
     const out = structured<Record<string, any>>(result);
-    expect(out.room_scope).toMatchObject({ rule_version: "room-scope/3", narrowed: true, kind: "walls", left_out: ["E"] });
+    expect(out.room_scope).toMatchObject({ rule_version: "room-scope/5", narrowed: true, kind: "walls", left_out: ["E"] });
     expect(out.notes[0]).toMatch(/^Walls are measured without the electrical sheets/);
   });
 
@@ -370,15 +374,106 @@ describe("room scope", () => {
     });
     expect(result.isError, errorText(result)).toBeFalsy();
     const out = structured<Record<string, any>>(result);
-    expect(out.room_scope).toMatchObject({ rule_version: "room-scope/3", narrowed: false, reason: "no_such_walls" });
+    expect(out.room_scope).toMatchObject({ rule_version: "room-scope/5", narrowed: false, reason: "no_such_walls" });
     expect(out.notes).toContainEqual(expect.stringMatching(/^No wall polygons on these blueprints: their walls are drawn as centerlines\./));
+  });
+
+  it("opts doors and windows in, and passes the openings block through (the API layer contract sample)", async () => {
+    const { result, calls } = await call("count_elements", { project_id: P, category: "doors" }, {
+      [`POST /v1/projects/${P}/query/aggregate`]: { body: clone(aggregateOpeningScope) },
+    });
+    expect(result.isError, errorText(result)).toBeFalsy();
+    expect(calls[0]!.body).toEqual({ category: "doors", room_scope: "auto", room_scope_openings: true, room_scope_redraws: true, room_scope_general: true });
+    const out = structured<Record<string, any>>(result);
+    expect(out.room_scope).toMatchObject({ rule_version: "room-scope/5", narrowed: true, kind: "openings", family: "doors" });
+    expect(out.room_scope).toEqual(aggregateOpeningScope.room_scope);
+    expect(out.notes[0]).toMatch(/^Doors are counted once, on the architectural sheets/);
+    expect(() => countElementsOutput.parse(out)).not.toThrow();
+  });
+
+  // room_scope.left_out_types and kept_for_level reach the model although
+  // count_elements' outputSchema does not declare them yet.
+  it("hands room_scope.left_out_types and kept_for_level to the model, in structuredContent and in the text", async () => {
+    const body = clone(aggregateOpeningScope);
+    const keptForLevel = [{ sheet: "e3", level: "LEVEL 3", levels: ["L3"], discipline: "E" }];
+    (body.room_scope as Record<string, unknown>).kept_for_level = keptForLevel;
+    const { result } = await call("count_elements", { project_id: P, category: "doors" }, {
+      [`POST /v1/projects/${P}/query/aggregate`]: { body },
+    });
+    expect(result.isError, errorText(result)).toBeFalsy();
+    const out = structured<Record<string, any>>(result);
+    expect(out.room_scope.left_out_types).toEqual([{ type: "mep_redraw", sheets: ["bpEval_b"] }]);
+    expect(out.room_scope.kept_for_level).toEqual(keptForLevel);
+    const text = JSON.parse((result.content as Array<{ text: string }>)[0]!.text);
+    expect(text.room_scope.left_out_types).toEqual([{ type: "mep_redraw", sheets: ["bpEval_b"] }]);
+    expect(text.room_scope.kept_for_level).toEqual(keptForLevel);
+  });
+
+  // The room-scope seven: a fixture count answers under room-scope/9 with split groups, free-string
+  // rules and per-unit notes. The API layer's contract sample passes through unchanged and is not asked again without the opt-in.
+  it("hands a room-scope/9 fixture answer to the model unchanged (the API layer's aggregate_subclass_scope sample)", async () => {
+    const { result, calls } = await call("count_elements", { project_id: P, category: "fixtures" }, {
+      [`POST /v1/projects/${P}/query/aggregate`]: { body: clone(aggregateSubclassScope) },
+    });
+    expect(result.isError, errorText(result)).toBeFalsy();
+    expect(calls).toHaveLength(1);
+    const out = structured<Record<string, any>>(result);
+    expect(out.room_scope).toEqual(aggregateSubclassScope.room_scope);
+    expect(out.room_scope).toMatchObject({ rule_version: "room-scope/9", kind: "fixtures", rules: ["openings", "per_unit"] });
+    expect(out.room_scope.split).toHaveLength(2);
+    expect(out.notes).toEqual(aggregateSubclassScope.notes);
+    const text = JSON.parse((result.content as Array<{ text: string }>)[0]!.text);
+    expect(text.room_scope.split).toEqual(aggregateSubclassScope.room_scope.split);
+    expect(() => countElementsOutput.parse(out)).not.toThrow();
+  });
+
+  // An opening answer under an older rule (an API layer before room-scope/5) is
+  // never handed over as narrowed; the call is made again without the opt-in, every sheet as before.
+  it("asks again without the opt-in when the API layer answers a door count under an older rule", async () => {
+    const old = clone(aggregateOpeningScope);
+    old.room_scope.rule_version = "room-scope/4";
+    const plain = clone(aggregate);
+    const { result, calls } = await call("count_elements", { project_id: P, category: "doors" }, {
+      [`POST /v1/projects/${P}/query/aggregate`]: (c) => ({ body: (c.body as Record<string, unknown>).room_scope_openings ? old : plain }),
+    });
+    expect(result.isError, errorText(result)).toBeFalsy();
+    expect(calls.map((c) => c.body)).toEqual([
+      { category: "doors", room_scope: "auto", room_scope_openings: true, room_scope_redraws: true, room_scope_general: true },
+      { category: "doors", room_scope: "auto" },
+    ]);
+    expect(structured<Record<string, any>>(result).room_scope).toBeUndefined();
+  });
+
+  it("does the same for a door list, and keeps a room-scope/5 or a room answer as it came", async () => {
+    const old = { ...clone(select), room_scope: { ...clone(aggregateOpeningScope).room_scope, rule_version: "room-scope/4" } };
+    let { calls } = await call("find_elements", { project_id: P, category: "doors" }, {
+      [`POST /v1/projects/${P}/query/select`]: (c) => ({ body: (c.body as Record<string, unknown>).room_scope_openings ? old : clone(select) }),
+    });
+    expect(calls.map((c) => (c.body as Record<string, unknown>).room_scope_openings)).toEqual([true, undefined]);
+    ({ calls } = await call("count_elements", { project_id: P, category: "doors" }, {
+      [`POST /v1/projects/${P}/query/aggregate`]: { body: clone(aggregateOpeningScope) },
+    }));
+    expect(calls).toHaveLength(1);
+    const rooms = clone(aggregateRoomScope);
+    rooms.room_scope.rule_version = "room-scope/4";
+    ({ calls } = await call("count_elements", { project_id: P, category: "rooms" }, {
+      [`POST /v1/projects/${P}/query/aggregate`]: { body: rooms },
+    }));
+    expect(calls).toHaveLength(1);
+  });
+
+  it("never sends the openings field to the wall-surface route, which forbids it", async () => {
+    const { calls } = await call("calculate_wall_surface_area", { project_id: P, blueprint_ids: ["bp-a"] }, {
+      [`POST /v1/projects/${P}/query/wall-surface-area`]: { body: clone(wall) },
+    });
+    expect(calls[0]!.body).not.toHaveProperty("room_scope_openings");
   });
 
   it("sends the same field with explicit blueprint_ids; the API layer leaves those as asked", async () => {
     const { calls } = await call("find_elements", { project_id: P, category: "rooms", blueprint_ids: ["bp-a", "bp-b"] }, {
       [`POST /v1/projects/${P}/query/select`]: { body: clone(select) },
     });
-    expect(calls[0]!.body).toEqual({ category: "rooms", room_scope: "auto", blueprint_ids: ["bp-a", "bp-b"] });
+    expect(calls[0]!.body).toEqual({ category: "rooms", room_scope: "auto", room_scope_openings: true, room_scope_redraws: true, room_scope_general: true, blueprint_ids: ["bp-a", "bp-b"] });
   });
 
   it("sends a Hebrew name as written: Kamai matches every quote spelling itself", async () => {
@@ -423,7 +518,7 @@ describe("errors", () => {
 
   it("reads a bare 404 as a feature the server does not have yet", async () => {
     const { result } = await call("count_elements", { project_id: P, category: "doors" }, {});
-    expect(errorText(result)).toMatch(/not available on the server yet\. Do not call it again/);
+    expect(errorText(result)).toMatch(/not available on the server yet, so this could not be done\. A repeat of the call in this conversation fails the same way/);
   });
 
   it("asks a busy caller to wait", async () => {
@@ -437,7 +532,7 @@ describe("errors", () => {
     const { result } = await call("calculate_wall_surface_area", { project_id: P, blueprint_ids: ["bp-u"] }, {
       [`POST /v1/projects/${P}/query/wall-surface-area`]: refuse(400, { code: "needs_scale" }),
     });
-    expect(errorText(result)).toMatch(/set it with set_scale/);
+    expect(errorText(result)).toMatch(/scale printed on the sheet, as the user reads it, can be set with set_scale/);
   });
 
   it("calls a malformed response an internal error rather than passing it on", async () => {
@@ -471,13 +566,13 @@ describe("wall surface choices", () => {
       { project_id: P, selection: select.selection, name_contains: "bath" },
       {},
     );
-    expect(errorText(result)).toMatch(/Choose the rooms one way/);
+    expect(errorText(result)).toMatch(/The rooms are chosen one way only/);
     expect(calls).toHaveLength(0);
   });
 
   it("needs blueprint_ids to measure every room", async () => {
     const { result, calls } = await call("calculate_wall_surface_area", { project_id: P }, {});
-    expect(errorText(result)).toMatch(/Pass blueprint_ids/);
+    expect(errorText(result)).toMatch(/This needs blueprint_ids, to measure every room/);
     expect(calls).toHaveLength(0);
   });
 
@@ -519,6 +614,61 @@ describe("result shaping", () => {
     // A field only one row carries is left on that row.
     expect(out.rows[0]).toMatchObject({ handing: "LH" });
     expect(out.rows[1]).not.toHaveProperty("handing");
+  });
+
+  // FIX-SPEC C2 (data-integrity phase 1): the API layer's find rows carry read_only and
+  // opening_ref; with KAMAI_INTEGRITY_TOOLS on they reach the model and the structured output
+  // as the description promises, and a row without them (an older API layer) still works.
+  describe("read_only and opening_ref on find rows (integrity tools)", () => {
+    async function find(rows: Array<Record<string, unknown>>, integrityTools = true) {
+      const body = { ...clone(select), rows, total: rows.length, returned: rows.length, next_offset: null };
+      stubApi({ [`POST /v1/projects/${P}/query/select`]: { body } });
+      const client = await connect({ queryTools: true, integrityTools });
+      const result = await client.callTool({ name: "find_elements", arguments: { project_id: P, category: "opening_pieces" } });
+      expect(result.isError, errorText(result)).toBeFalsy();
+      return structured<{ rows: Array<Record<string, unknown>>; rows_common?: Record<string, unknown> }>(result);
+    }
+    const row = (id: string, extra: Record<string, unknown>) => ({
+      ref: `se0951e:${id}`, id, blueprint_id: "bpEval_a", kind: "object", ...extra,
+    });
+
+    it("passes them through per row on a mixed page", async () => {
+      const out = await find([
+        row("d1", { class: "opening", sub_class: "single swing door", read_only: false, opening_ref: null }),
+        row("p1a", { class: "wall_surface_with_opening", read_only: true, opening_ref: "se0951e:d1" }),
+        row("p1b", { class: "wall_surface_with_opening", read_only: true, opening_ref: "se0951e:d1", width_m: 0.9 }),
+      ]);
+      expect(out.rows.map((r) => [r.id, r.read_only, r.opening_ref ?? null])).toEqual([
+        ["d1", false, null],
+        ["p1a", true, "se0951e:d1"],
+        ["p1b", true, "se0951e:d1"],
+      ]);
+      // a bare metre figure still never reaches the model
+      expect(out.rows[2]).not.toHaveProperty("width_m");
+    });
+
+    it("states read_only once when every row shares it", async () => {
+      const out = await find([
+        row("p1a", { class: "wall_surface_with_opening", read_only: true, opening_ref: "se0951e:d1" }),
+        row("p2a", { class: "wall_surface_with_opening", read_only: true, opening_ref: "se0951e:w2" }),
+      ]);
+      expect(out.rows_common).toMatchObject({ read_only: true });
+      expect(out.rows.map((r) => r.opening_ref)).toEqual(["se0951e:d1", "se0951e:w2"]);
+    });
+
+    it("works with rows that carry neither (an older API layer)", async () => {
+      const out = await find([row("d1", { class: "opening" }), row("d2", { class: "opening" })]);
+      expect(out.rows.map((r) => r.id)).toEqual(["d1", "d2"]);
+      expect(out.rows[0]).not.toHaveProperty("read_only");
+    });
+
+    it("advertises both only with the flag on", async () => {
+      for (const integrityTools of [true, false]) {
+        const client = await connect({ queryTools: true, integrityTools });
+        const tool = (await client.listTools()).tools.find((t) => t.name === "find_elements")!;
+        expect(JSON.stringify(tool.outputSchema).includes("opening_ref"), String(integrityTools)).toBe(integrityTools);
+      }
+    });
   });
 
   it("keeps word ids apart from element ids, and caps them per result too", async () => {
@@ -738,5 +888,180 @@ describe("budget helpers", () => {
     };
     compact(result);
     expect(result).toEqual({ rows: [{ id: "1", name: "A" }, { id: "2", name: "B" }], rows_common: { class: "room" } });
+  });
+});
+
+// Wall groups (data integrity, 2026-10-07): a wall's group is the texture group folder it
+// sits in; a wall surface takes its wall's group on every read. The API layer filters on
+// it (wall_group, a list like `tag`; the `where` grammar field too), groups
+// by it, and splits each wall-faces room's figure by it. Nothing here computes a split:
+// it is the API's or none.
+describe("wall groups (KAMAI_INTEGRITY_TOOLS on)", () => {
+  const call = (name: string, args: Record<string, unknown>, routes: Record<string, ApiReply>) =>
+    callTool(name, args, routes, true);
+
+  it("sends the wall_group filter as given, like tag", async () => {
+    const { result, calls } = await call(
+      "count_elements",
+      { project_id: P, category: "walls", wall_group: ["Group A"] },
+      { [`POST /v1/projects/${P}/query/aggregate`]: { body: clone(aggregate) } },
+    );
+    expect(result.isError, errorText(result)).toBeFalsy();
+    expect(calls[0]!.body).toEqual({ category: "walls", wall_group: ["Group A"], room_scope: "auto", room_scope_openings: true, room_scope_redraws: true, room_scope_general: true });
+  });
+
+  it("keeps wall_group beside a repaired where, never folded into it", async () => {
+    const { calls } = await call(
+      "find_elements",
+      {
+        project_id: P,
+        category: "wall_surfaces",
+        wall_group: ["Group A", "Group B"],
+        where: '{"anyOf":[{"field":"name","op":"contains","value":"Exterior"}]}',
+      },
+      { [`POST /v1/projects/${P}/query/select`]: { body: clone(select) } },
+    );
+    expect(calls[0]!.body).toEqual({
+      category: "wall_surfaces",
+      wall_group: ["Group A", "Group B"],
+      where: { any: [{ field: "name", op: "contains", value: "Exterior" }] },
+      room_scope: "auto", room_scope_openings: true, room_scope_redraws: true, room_scope_general: true,
+    });
+  });
+
+  it("refuses more wall groups than the API accepts (26) before any request", async () => {
+    // The API layer's wall_group filter takes at most 26 items; every other list filter
+    // here mirrors the API's own limit, so a longer list must not travel to a 422.
+    const names = Array.from({ length: 27 }, (_, i) => `Group ${i}`);
+    const { result, calls } = await call("find_elements", { project_id: P, category: "walls", wall_group: names }, {});
+    expect(result.isError).toBe(true);
+    expect(calls).toHaveLength(0);
+    const ok = await call(
+      "find_elements",
+      { project_id: P, category: "walls", wall_group: names.slice(0, 26) },
+      { [`POST /v1/projects/${P}/query/select`]: { body: clone(select) } },
+    );
+    expect(ok.result.isError, errorText(ok.result)).toBeFalsy();
+  });
+
+  it("refuses an empty wall_group list before any request", async () => {
+    const { result, calls } = await call("find_elements", { project_id: P, category: "walls", wall_group: [] }, {});
+    expect(result.isError).toBe(true);
+    expect(calls).toHaveLength(0);
+  });
+
+  it("shows wall_group on find rows", async () => {
+    const rows = clone(select) as { rows: Array<Record<string, unknown>> };
+    rows.rows[0]!.wall_group = "Group A";
+    rows.rows[1]!.wall_group = "Group B";
+    rows.rows[2]!.wall_group = null;
+    const { result } = await call("find_elements", { project_id: P, category: "walls" }, {
+      [`POST /v1/projects/${P}/query/select`]: { body: rows },
+    });
+    expect(result.isError, errorText(result)).toBeFalsy();
+    const found = structured<{ rows: Array<Record<string, unknown>> }>(result).rows;
+    expect(found.map((r) => r.wall_group)).toEqual(["Group A", "Group B", null]);
+  });
+
+  it("leaves a result whose rows all have no group exactly as it was", async () => {
+    const routes = (body: unknown) => ({ [`POST /v1/projects/${P}/query/select`]: { body } });
+    const withNulls = clone(select) as { rows: Array<Record<string, unknown>> };
+    for (const row of withNulls.rows) row.wall_group = null;
+    const before = await call("find_elements", { project_id: P, category: "doors" }, routes(clone(select)));
+    const after = await call("find_elements", { project_id: P, category: "doors" }, routes(withNulls));
+    expect(structured(after.result)).toEqual(structured(before.result));
+  });
+
+  it("refuses a wall_group that arrives as a number, rather than passing it on", async () => {
+    const bad = clone(select) as { rows: Array<Record<string, unknown>> };
+    bad.rows[0]!.wall_group = 7;
+    const { result } = await call("find_elements", { project_id: P, category: "walls" }, {
+      [`POST /v1/projects/${P}/query/select`]: { body: bad },
+    });
+    expect(result.isError).toBe(true);
+  });
+
+  it("passes wall_group to the wall-surface route, and no key when it is not given", async () => {
+    const routes = { [`POST /v1/projects/${P}/query/wall-surface-area`]: { body: clone(wall) } };
+    let { calls } = await call("calculate_wall_surface_area", { project_id: P, blueprint_ids: ["bp-a"], wall_group: "Group A" }, routes);
+    expect(calls[0]!.body).toEqual({ blueprint_ids: ["bp-a"], room_scope: "auto", wall_group: "Group A" });
+    ({ calls } = await call("calculate_wall_surface_area", { project_id: P, blueprint_ids: ["bp-a"] }, routes));
+    expect(calls[0]!.body).toEqual({ blueprint_ids: ["bp-a"], room_scope: "auto" });
+  });
+
+  it("shows each room's wall_groups split as the API gave it, totals untouched, no SI", async () => {
+    const split = clone(wall) as { rooms: Array<Record<string, unknown>>; total: Record<string, unknown> };
+    const entries = [
+      { wall_group: "Group A", net_wall_area: "1.50 m²", gross_wall_area: "3.00 m²", opening_area: "1.50 m²", wall_run: "1.00 m", face_count: 1 },
+      { wall_group: null, net_wall_area: "0.74 m²", gross_wall_area: "2.04 m²", opening_area: "1.30 m²", wall_run: "0.80 m", face_count: 1 },
+    ];
+    split.rooms[0]!.wall_groups = entries.map((e, i) => ({ ...e, wall_surface_area_m2: i ? 0.74 : 1.5 }));
+    const note = "This room is priced on its perimeter: it has no wall-surface lines to split by wall group.";
+    // The API leaves wall_groups out on a perimeter room; null is read the same way.
+    split.rooms[2]!.wall_groups_note = note;
+    split.rooms[3]!.wall_groups = null;
+    split.rooms[3]!.wall_groups_note = note;
+    const { result } = await call("calculate_wall_surface_area", { project_id: P, blueprint_ids: ["bp-a"] }, {
+      [`POST /v1/projects/${P}/query/wall-surface-area`]: { body: split },
+    });
+    expect(result.isError, errorText(result)).toBeFalsy();
+    const out = structured<{ rooms: Array<Record<string, unknown>>; total: Record<string, unknown> }>(result);
+    expect(out.rooms[0]!.wall_groups).toEqual(entries);
+    expect(out.rooms[0]!.net_wall_area).toBe(wall.rooms[0]!.net_wall_area);
+    expect(out.rooms[2]).not.toHaveProperty("wall_groups");
+    expect(out.rooms[2]!.wall_groups_note).toBe(note);
+    expect(out.rooms[3]!.wall_groups).toBeNull();
+    expect(out.rooms[3]!.wall_groups_note).toBe(note);
+    // A room the API did not split gets no split here.
+    expect(out.rooms[1]).not.toHaveProperty("wall_groups");
+    expect(out.total).toEqual(wall.total);
+    expect(JSON.stringify(result)).not.toMatch(/_m2?"/);
+  });
+
+  it("refuses a split figure that arrives as a raw number", async () => {
+    const bad = clone(wall) as { rooms: Array<Record<string, unknown>> };
+    bad.rooms[0]!.wall_groups = [{ wall_group: "Group A", net_wall_area: 1.5, face_count: 1 }];
+    const { result } = await call("calculate_wall_surface_area", { project_id: P, blueprint_ids: ["bp-a"] }, {
+      [`POST /v1/projects/${P}/query/wall-surface-area`]: { body: bad },
+    });
+    expect(result.isError).toBe(true);
+  });
+});
+
+// KAMAI_INTEGRITY_TOOLS off (the default, prod at first): the query tools are develop's, inputs
+// and answer handling alike, whatever a newer API layer sends.
+describe("wall groups, KAMAI_INTEGRITY_TOOLS off", () => {
+  it("refuses wall_group as an input or a group key before any request", async () => {
+    for (const [name, args] of [
+      ["count_elements", { project_id: P, category: "walls", wall_group: ["Group A"] }],
+      ["count_elements", { project_id: P, category: "walls", group_by: ["wall_group"] }],
+      ["find_elements", { project_id: P, category: "walls", wall_group: ["Group A"] }],
+      ["calculate_wall_surface_area", { project_id: P, blueprint_ids: ["bp-a"], wall_group: "Group A" }],
+    ] as const) {
+      const { result, calls } = await call(name, args, {});
+      expect(result.isError, name).toBe(true);
+      expect(calls, name).toHaveLength(0);
+    }
+  });
+
+  it("passes a wall_groups split through untouched, as develop does (no decode, no strip)", async () => {
+    const split = clone(wall) as { rooms: Array<Record<string, unknown>> };
+    const raw = [{ wall_group: 7, net_wall_area: 1.5, wall_surface_area_m2: 1.5 }];
+    split.rooms[0]!.wall_groups = raw;
+    const { result } = await call("calculate_wall_surface_area", { project_id: P, blueprint_ids: ["bp-a"] }, {
+      [`POST /v1/projects/${P}/query/wall-surface-area`]: { body: split },
+    });
+    expect(result.isError, errorText(result)).toBeFalsy();
+    const out = structured<{ rooms: Array<Record<string, unknown>> }>(result);
+    expect(out.rooms[0]!.wall_groups).toEqual(raw);
+  });
+
+  it("passes a row's wall_group through untouched, as develop does", async () => {
+    const rows = clone(select) as { rows: Array<Record<string, unknown>> };
+    rows.rows[0]!.wall_group = 7;
+    const { result } = await call("find_elements", { project_id: P, category: "walls" }, {
+      [`POST /v1/projects/${P}/query/select`]: { body: rows },
+    });
+    expect(result.isError, errorText(result)).toBeFalsy();
   });
 });

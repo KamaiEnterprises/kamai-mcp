@@ -58,7 +58,7 @@
   ],
   "selection": "q1.eNoViDsKwCAQBe_yapu09rlBLiBiAvn4ZP0RxLtn0wwzM7DDDnhXwkF5YSHkkzENLg3PGgsMknoSnmtz98YeRJ9kna4W_t5hF4OmnB9oShn6",
   "room_scope": {
-    "rule_version": "room-scope/3",
+    "rule_version": "room-scope/5",
     "narrowed": true,
     "reason": null,
     "kind": "rooms",

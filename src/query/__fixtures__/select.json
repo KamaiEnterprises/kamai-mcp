@@ -26,6 +26,7 @@
       "name": "Door",
       "tag": "D1",
       "handing": "LH",
+      "handing_din": "DIN-R",
       "folder": "Doors",
       "folder_path": "Doors",
       "counted_only": true,

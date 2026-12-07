@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "kamai",
   "version": "1.0.0",
-  "description": "Construction blueprint takeoff for your agent. Create projects, ingest PDF drawings, and read structured takeoff data - measured areas, lengths and counts, plus detected rooms, walls, doors and windows - straight from a conversation. Sign in with your Kamai account; no API key.",
+  "description": "Kamai turns PDF construction drawings into takeoff data: on floor plans it detects rooms, walls, doors, windows, stairs, elevators and plumbing fixtures and measures areas, lengths and door and window widths; it also reads the words and tables (schedules) printed on a sheet. Create projects, add PDF drawings and read takeoff quantities straight from a conversation. Sign in with your Kamai account; no API key.",
   "author": {
     "name": "Kamai",
     "email": "yakov@kamai.io",

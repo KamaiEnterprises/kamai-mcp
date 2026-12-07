@@ -57,7 +57,7 @@
   ],
   "selection": "q1.eNqrVkpTsqpWSk4sSU3PL6pUslIqT8zJKVaq1VHKBnKS80vzSpR0lAqA7IKi_CzXssSckPzy1CKgWFExUDCxtCQfxC5XsjLUUSoDkrUAZRQZ7Q",
   "room_scope": {
-    "rule_version": "room-scope/3",
+    "rule_version": "room-scope/5",
     "narrowed": true,
     "reason": null,
     "kind": "walls",

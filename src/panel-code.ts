@@ -7,6 +7,7 @@ export interface PanelCode {
 }
 
 export async function mintPanelCode(principal: Principal, fetchImpl: typeof fetch = fetch): Promise<PanelCode> {
+  if (!principal.token) throw new Error("panel sign-in needs a signed-in Kamai account");
   const res = await fetchImpl(`${AUTH_ISSUER}/authorize/panel-code`, {
     method: "POST",
     headers: { authorization: `Bearer ${principal.token}`, accept: "application/json" },

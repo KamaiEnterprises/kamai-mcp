@@ -1,4 +1,4 @@
-import { parseInjectedToolResult, parseToolResultParams } from "./tool-result";
+import { parseInjectedToolResult, parseToolResultParams, withWidgetMeta } from "./tool-result";
 
 type JsonRecord = Record<string, unknown>;
 type Renderer = (data: unknown) => void;
@@ -15,6 +15,7 @@ interface RpcMessage {
 interface OpenAiBridge {
   toolOutput?: unknown;
   toolResponse?: unknown;
+  toolResponseMetadata?: unknown;
   callTool?: (name: string, args: JsonRecord) => Promise<unknown>;
   sendFollowUpMessage?: (value: { prompt: string }) => Promise<unknown>;
   setWidgetState?: (value: JsonRecord) => void;
@@ -141,6 +142,11 @@ function applyHostFonts(css: unknown): void {
   if (tag.textContent !== fonts) tag.textContent = fonts;
 }
 
+function deliverOpenAi(result: JsonRecord): void {
+  const payload = parseToolResultParams(result);
+  deliver(withWidgetMeta(payload !== undefined ? payload : unwrap(result), window.openai?.toolResponseMetadata));
+}
+
 function deliver(structuredContent: unknown): void {
   latest = unwrap(structuredContent);
   hasDelivered = true;
@@ -221,11 +227,7 @@ export function init(render: Renderer): () => void {
   window.addEventListener("openai:set_globals", () => {
     setDisplayMode((window.openai as unknown as JsonRecord | undefined)?.displayMode);
     const openaiResult = window.openai?.toolOutput ?? window.openai?.toolResponse;
-    if (openaiResult && typeof openaiResult === "object") {
-      const payload = parseToolResultParams(openaiResult as JsonRecord);
-      if (payload !== undefined) deliver(payload);
-      else deliver(unwrap(openaiResult));
-    }
+    if (openaiResult && typeof openaiResult === "object") deliverOpenAi(openaiResult as JsonRecord);
   });
   // The globals event only fires on changes. A widget loaded straight into
   // fullscreen or pip gets no event, so read what the host already wrote.
@@ -278,11 +280,7 @@ export function init(render: Renderer): () => void {
     }
 
     const openaiResult = window.openai?.toolOutput ?? window.openai?.toolResponse;
-    if (openaiResult && typeof openaiResult === "object") {
-      const payload = parseToolResultParams(openaiResult as JsonRecord);
-      if (payload !== undefined) deliver(payload);
-      else deliver(unwrap(openaiResult));
-    }
+    if (openaiResult && typeof openaiResult === "object") deliverOpenAi(openaiResult as JsonRecord);
   })();
 
   if (window.ResizeObserver) {
@@ -307,6 +305,13 @@ export class HostCannotCallTools extends Error {
 
 export function hostCanCallTools(): boolean {
   return Boolean(window.openai?.callTool) || !silentHost;
+}
+
+/** The tool's result as the host gave it, for a caller that reads more than the payload. */
+export async function callToolRaw(name: string, args: JsonRecord = {}): Promise<unknown> {
+  if (window.openai?.callTool) return window.openai.callTool(name, args);
+  if (silentHost) throw new HostCannotCallTools();
+  return rpc("tools/call", { name, arguments: args });
 }
 
 export async function callTool<T>(name: string, args: JsonRecord = {}): Promise<T> {

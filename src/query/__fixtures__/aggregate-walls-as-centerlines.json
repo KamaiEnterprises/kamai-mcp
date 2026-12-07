@@ -33,11 +33,11 @@
   ],
   "total_is_partial": false,
   "notes": [
-    "No wall polygons on these blueprints: their walls are drawn as centerlines. 2 found with category wall_centerlines (length only; a centerline has no area)."
+    "No wall polygons on these blueprints: their walls are drawn as centerlines. 2 wall segments found with category wall_centerlines (length only; a centerline has no area)."
   ],
   "selection": "q1.eNqrVkpTsqpWSk4sSU3PL6pUslIqT8zJKVaq1VHKBnKS80vzSpR0lAqA7IKi_KxwkKRzDlCkqBgolFhakg9ilytZGeoolQHJWgAoABkG",
   "room_scope": {
-    "rule_version": "room-scope/3",
+    "rule_version": "room-scope/5",
     "narrowed": false,
     "reason": "no_such_walls",
     "kind": null,

@@ -146,11 +146,32 @@ describe("get_printed_tables", () => {
     expect(structured(result)).toEqual(gone);
   });
 
-  it("needs a project or blueprints", async () => {
-    const { result, calls } = await call("get_printed_tables", { table_id: "bp-a.r3.t1" }, {});
+  it("needs a project, blueprints or a well-formed table id", async () => {
+    for (const args of [{}, { table_id: "bp-a.r3.t1" }, { table_id: "bpEval_a.t0" }, { table_id: "bp/x.1.t0" }]) {
+      const { result, calls } = await call("get_printed_tables", args, {});
+      expect(result.isError, JSON.stringify(args)).toBe(true);
+      expect(errorText(result)).toMatch(/project_id.*blueprint_ids.*table_id/);
+      expect(calls).toEqual([]);
+    }
+  });
+
+  it("finds the project from a table id alone", async () => {
+    const id = "bpEval_a.1700000000000001.t0";
+    const { result, calls } = await call("get_printed_tables", { table_id: id }, {
+      "GET /v1/blueprints/bpEval_a": { body: { project_id: P, project_name: "Tower", blueprint_id: "bpEval_a", name: "Ground" } },
+      [TABLES]: { body: clone(printedTable) },
+    });
+    expect(result.isError, errorText(result)).toBeFalsy();
+    expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(["GET /v1/blueprints/bpEval_a", `POST /v1/projects/${P}/query/printed-tables`]);
+    expect(calls[1]!.body).toEqual({ blueprint_ids: ["bpEval_a"], table_id: id, limit: ROWS_PER_PAGE });
+  });
+
+  it("reads nothing when the table id's blueprint is not the caller's", async () => {
+    const { result, calls } = await call("get_printed_tables", { table_id: "bpOther.1700000000000001.t0" }, {
+      "GET /v1/blueprints/bpOther": { status: 404, body: { code: "not_found", detail: "Blueprint not found" } },
+    });
     expect(result.isError).toBe(true);
-    expect(errorText(result)).toMatch(/project_id/);
-    expect(calls).toEqual([]);
+    expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(["GET /v1/blueprints/bpOther"]);
   });
 
   it("is off without the query tools", async () => {

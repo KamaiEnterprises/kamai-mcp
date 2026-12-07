@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Download, Eye, EyeOff, Maximize2, MousePointerClick, RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
 
-import { callTool, hostCanCallTools, HostCannotCallTools, openLink, reportSize, requestDisplayMode, sendPrompt } from "./bridge";
+import { callTool, callToolRaw, hostCanCallTools, HostCannotCallTools, openLink, reportSize, requestDisplayMode, sendPrompt } from "./bridge";
 import { downloadPrompt, rgba } from "./format";
+import { nextCursorOf, parseToolResultParams } from "./tool-result";
 import { ActionError, BrandHeader, Button, Card, LoadingState, OpenKamai, ProcessingState, blueprintUrl } from "./shared";
 import { TakeoffPanel } from "./TakeoffPanel";
 import type { BlueprintData, GeometryFeature, Highlight, TakeoffData } from "./types";
@@ -10,6 +11,8 @@ import { useWidgetData } from "./useWidgetData";
 import { IDENTITY, MAX_ZOOM, clampView, panBy, quarterTurn, sideways, toGrid, turnMatrix, unturn, zoomAt, type View } from "./zoom";
 
 const DEFAULT_GRID = 2000;
+// 25 pages of 400: past that the subtitle says how many of the sheet's shapes are drawn.
+const MAX_OVERLAY_PAGES = 25;
 
 function trace(context: CanvasRenderingContext2D, path: number[], scale: number): void {
   for (let index = 0; index < path.length; index += 2) {
@@ -185,7 +188,7 @@ function DownloadBar({
     setResult(null);
     setAsked(false);
     if (!hostCanCallTools()) {
-      await sendPrompt(downloadPrompt(data.name || "the blueprint", ids, classes));
+      await sendPrompt(downloadPrompt(data.name ?? "", ids, classes));
       setAsked(true);
       return;
     }
@@ -591,6 +594,35 @@ export function BlueprintPanel({
   useEffect(() => setData(initialData), [initialData]);
 
   useEffect(() => {
+    let cursor = initialData.next_cursor;
+    if (!cursor || initialData.state !== "ready" || !hostCanCallTools()) return;
+    let cancelled = false;
+    void (async () => {
+      let features = initialData.features ?? [];
+      for (let pages = 0; cursor && pages < MAX_OVERLAY_PAGES; pages += 1) {
+        try {
+          const raw = await callToolRaw("view_blueprint", {
+            blueprint_id: initialData.blueprint_id,
+            project_id: initialData.project_id || undefined,
+            cursor,
+          });
+          if (cancelled) return;
+          const more = (parseToolResultParams(raw as Record<string, unknown>) ?? {}) as BlueprintData;
+          features = [...features, ...(more.features ?? [])];
+          cursor = nextCursorOf(raw);
+          const left = cursor;
+          setData((current) => ({ ...current, features, next_cursor: left, truncated: Boolean(left) }));
+        } catch {
+          return;
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [initialData]);
+
+  useEffect(() => {
     if (data.state !== "processing") return;
     let cancelled = false;
     let ticks = 0;
@@ -710,7 +742,7 @@ function BlueprintSummary({ data }: { data: BlueprintData }) {
       <BrandHeader title={data.name || "Blueprint"} subtitle={subtitle || undefined} />
       <Card className="p-4">
         <p className="text-sm text-base-content/70">
-          {data.truncated ? `First ${data.features_shown ?? 0} take-off elements` : `${data.features_shown ?? 0} take-off elements`}.
+          {`${data.total ?? data.features_shown ?? 0} take-off elements`}.
           {" "}This chat cannot draw the plan; open it in Kamai to see it.
         </p>
         {data.classes && data.classes.length > 0 && (

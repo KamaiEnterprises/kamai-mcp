@@ -1,0 +1,109 @@
+{
+  "project_id": "projSupersede",
+  "project_name": "Supersede scope",
+  "blueprints": [
+    {
+      "blueprint_id": "bpSS_n1",
+      "name": "LEVEL 1 FLOOR PLAN (#3)",
+      "units": "metric",
+      "has_scale": true
+    },
+    {
+      "blueprint_id": "bpSS_p2",
+      "name": "LEVEL 2 FLOOR PLAN",
+      "units": "metric",
+      "has_scale": true
+    }
+  ],
+  "group_by": [],
+  "groups": [
+    {
+      "count": 5,
+      "area": "80.00 m²",
+      "perimeter": "80.00 m",
+      "element_count": 5,
+      "element_ids": {
+        "bpSS_n1": [
+          "n1r0",
+          "n1r1",
+          "n1r2"
+        ],
+        "bpSS_p2": [
+          "p2r0",
+          "p2r1"
+        ]
+      },
+      "element_ids_truncated": false
+    }
+  ],
+  "groups_total": 1,
+  "groups_truncated": false,
+  "total": {
+    "count": 5,
+    "area": "80.00 m²",
+    "count_is_partial": false,
+    "area_is_partial": false
+  },
+  "excluded": [],
+  "excluded_counts": {},
+  "total_is_partial": false,
+  "notes": [
+    "Plans that draw a level again where its general floor plan is already counted (demolition, finish, signage, furniture, life-safety, power or enlarged plans) were left out: LEVEL 1 FINISH PLAN.",
+    "Sheets replaced by a later issue of the same sheet were left out: LEVEL 1 FLOOR PLAN (#2)."
+  ],
+  "selection": "q1.eNolissNgCAQRHuZMxevtGEFBFcTjQ5ZQGMIvbvqZd78Gmb4hhiKLNQbHkruGd1hsxBZjwKHZD4p17Em0SyTWKeEHwz6I9sl1MJ3ub7qNO0P6dYdjA",
+  "room_scope": {
+    "rule_version": "room-scope/6",
+    "narrowed": true,
+    "reason": null,
+    "kind": "rooms",
+    "blueprint_ids": [
+      "bpSS_n1",
+      "bpSS_p2"
+    ],
+    "left_out": [],
+    "kept_other": [],
+    "unclassified": [],
+    "pending": [],
+    "level": null,
+    "notes": [
+      {
+        "key": "redraw_plan",
+        "params": {
+          "redraw_plan": [
+            "bpSS_f1"
+          ]
+        },
+        "text": {
+          "en": "Plans that draw a level again where its general floor plan is already counted (demolition, finish, signage, furniture, life-safety, power or enlarged plans) were left out: LEVEL 1 FINISH PLAN.",
+          "he": "תוכניות שמשרטטות שוב קומה שתוכנית הקומה הכללית שלה כבר נספרה (הריסה, גמר, שילוט, ריהוט, בטיחות, חשמל או תוכניות מוגדלות) לא נכללו: LEVEL 1 FINISH PLAN.",
+          "fr": "Les plans qui redessinent un niveau dont le plan d'étage général est déjà compté (démolition, finitions, signalétique, mobilier, sécurité incendie, électricité ou plans agrandis) ont été écartés : LEVEL 1 FINISH PLAN."
+        }
+      },
+      {
+        "key": "superseded_sheet",
+        "params": {
+          "superseded_sheet": [
+            "bpSS_o1"
+          ],
+          "replaced_by": [
+            "bpSS_n1"
+          ]
+        },
+        "text": {
+          "en": "Sheets replaced by a later issue of the same sheet were left out: LEVEL 1 FLOOR PLAN (#2).",
+          "he": "גיליונות שהוחלפו בגרסה מעודכנת של אותו גיליון לא נכללו: LEVEL 1 FLOOR PLAN (#2).",
+          "fr": "Les feuilles remplacées par un indice plus récent de la même feuille ont été écartées : LEVEL 1 FLOOR PLAN (#2)."
+        }
+      }
+    ],
+    "left_out_sheets": {
+      "finish_redraw": [
+        "bpSS_f1"
+      ],
+      "superseded": [
+        "bpSS_o1"
+      ]
+    }
+  }
+}

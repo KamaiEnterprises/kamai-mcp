@@ -1,0 +1,133 @@
+{
+  "project_id": "projGeneralScope",
+  "project_name": "General scope",
+  "blueprints": [
+    {
+      "blueprint_id": "bpGS_a1",
+      "name": "LEVEL 1 FLOOR PLAN",
+      "units": "metric",
+      "has_scale": true
+    }
+  ],
+  "rows": [
+    {
+      "ref": "sbf68de:a1r0",
+      "id": "a1r0",
+      "blueprint_id": "bpGS_a1",
+      "kind": "area",
+      "class": "room",
+      "name": "Living",
+      "folder": "Root",
+      "blueprint_discipline": "A",
+      "area": "16.00 m²",
+      "perimeter": "16.00 m"
+    },
+    {
+      "ref": "sbf68de:a1r1",
+      "id": "a1r1",
+      "blueprint_id": "bpGS_a1",
+      "kind": "area",
+      "class": "room",
+      "name": "Kitchen",
+      "folder": "Root",
+      "blueprint_discipline": "A",
+      "area": "16.00 m²",
+      "perimeter": "16.00 m"
+    },
+    {
+      "ref": "sbf68de:a1r2",
+      "id": "a1r2",
+      "blueprint_id": "bpGS_a1",
+      "kind": "area",
+      "class": "room",
+      "name": "Bath",
+      "folder": "Root",
+      "blueprint_discipline": "A",
+      "area": "16.00 m²",
+      "perimeter": "16.00 m"
+    }
+  ],
+  "total": 3,
+  "returned": 3,
+  "offset": 0,
+  "next_offset": null,
+  "excluded": [],
+  "excluded_counts": {},
+  "total_is_partial": false,
+  "notes": [
+    "Rooms are counted on the architectural sheets only; the electrical sheets were left out, as they usually redraw the same rooms. To include them, ask for every sheet or name those sheets.",
+    "General sheets (code and life-safety plans, cover or title sheets, drawing indexes, key or location plans) were left out, as they usually repeat rooms the architectural sheets already count: TITLE SHEET.",
+    "Plans that draw a level again where its general floor plan is already counted (demolition, finish, signage, furniture, life-safety, power or enlarged plans) were left out: LEVEL 1 FINISH PLAN."
+  ],
+  "selection": "q1.eNolissNgCAQRHuZMwc9eKEBC7ACgmBUZMniJ4bQu6te5mVmXoGHLrBmdxPxDQ0m2jKqwirFz3GEQoDuGgXyIguTPIlp6V10bMJgKTmxeIJuBfSDf2SRzbHTK1zfdErWB7V1I1A",
+  "room_scope": {
+    "rule_version": "room-scope/7",
+    "narrowed": true,
+    "reason": null,
+    "kind": "rooms",
+    "blueprint_ids": [
+      "bpGS_a1"
+    ],
+    "left_out": [
+      "E"
+    ],
+    "kept_other": [],
+    "unclassified": [],
+    "pending": [],
+    "level": null,
+    "notes": [
+      {
+        "key": "architect_only",
+        "params": {
+          "left_out": [
+            "E"
+          ]
+        },
+        "text": {
+          "en": "Rooms are counted on the architectural sheets only; the electrical sheets were left out, as they usually redraw the same rooms. To include them, ask for every sheet or name those sheets.",
+          "he": "החדרים נספרו בגיליונות האדריכלות בלבד; גיליונות חשמל לא נכללו, כי בדרך כלל הם משרטטים את אותם חדרים שוב. כדי לכלול אותם בקשו את כל הגיליונות או ציינו אותם בשמם.",
+          "fr": "Les pièces sont comptées sur les plans d'architecture seulement ; les plans électricité ont été écartés, car ils redessinent en général les mêmes pièces. Pour les inclure, demandez toutes les feuilles ou nommez ces plans."
+        }
+      },
+      {
+        "key": "general_sheet",
+        "params": {
+          "general_sheet": [
+            "bpGS_t1"
+          ]
+        },
+        "text": {
+          "en": "General sheets (code and life-safety plans, cover or title sheets, drawing indexes, key or location plans) were left out, as they usually repeat rooms the architectural sheets already count: TITLE SHEET.",
+          "he": "גיליונות כלליים (תוכניות בטיחות אש ומילוט, דפי שער, רשימות גיליונות, תוכניות מפתח או סביבה) לא נכללו, כי בדרך כלל הם חוזרים על חדרים שכבר נספרו בגיליונות האדריכלות: TITLE SHEET.",
+          "fr": "Les feuilles générales (plans de sécurité incendie et d'évacuation, pages de garde, index des plans, plans de repérage ou de situation) ont été écartées, car elles reprennent en général des pièces déjà comptées sur les plans d'architecture : TITLE SHEET."
+        }
+      },
+      {
+        "key": "redraw_plan",
+        "params": {
+          "redraw_plan": [
+            "bpGS_f1"
+          ]
+        },
+        "text": {
+          "en": "Plans that draw a level again where its general floor plan is already counted (demolition, finish, signage, furniture, life-safety, power or enlarged plans) were left out: LEVEL 1 FINISH PLAN.",
+          "he": "תוכניות שמשרטטות שוב קומה שתוכנית הקומה הכללית שלה כבר נספרה (הריסה, גמר, שילוט, ריהוט, בטיחות, חשמל או תוכניות מוגדלות) לא נכללו: LEVEL 1 FINISH PLAN.",
+          "fr": "Les plans qui redessinent un niveau dont le plan d'étage général est déjà compté (démolition, finitions, signalétique, mobilier, sécurité incendie, électricité ou plans agrandis) ont été écartés : LEVEL 1 FINISH PLAN."
+        }
+      }
+    ],
+    "left_out_sheets": {
+      "general_sheet": [
+        "bpGS_t1"
+      ],
+      "finish_redraw": [
+        "bpGS_f1"
+      ]
+    },
+    "rules": [
+      "discipline",
+      "general",
+      "redraws"
+    ]
+  }
+}

@@ -1,10 +1,11 @@
-import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import type { Principal } from "./auth.ts";
 import { API_BASE_URL } from "./config.ts";
+import { logToStderr } from "./log.ts";
 import { buildServer } from "./server.ts";
 
 // Local mode: the host spawns this process and talks JSON-RPC over stdin/stdout, so the
@@ -26,6 +27,7 @@ export async function resolvePrincipal(
 }
 
 async function main(): Promise<void> {
+  logToStderr();
   const apiKey = (process.env.KAMAI_API_KEY ?? "").trim();
   if (!apiKey) {
     console.error("KAMAI_API_KEY is required: create one in Kamai under API Keys and pass it in the environment.");

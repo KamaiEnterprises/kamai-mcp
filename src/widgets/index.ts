@@ -11,7 +11,7 @@ const UI_SCHEME = "ui://kamai";
 
 // Hosts cache resource contents by URI for up to about an hour, so any breaking
 // change to a widget needs a new version here.
-export const WIDGET_VERSION = "v33";
+export const WIDGET_VERSION = "v35";
 
 export const WIDGET_NAMES = ["projects", "blueprint", "takeoff", "upload", "iframetest", "table", "probe"] as const;
 
@@ -58,6 +58,8 @@ export const FRAME_ORIGINS = (process.env.KAMAI_APP_ORIGINS ?? "")
   .map(parseOrigin)
   .concat(DEFAULT_FRAME_ORIGINS)
   .filter((origin, index, all) => all.indexOf(origin) === index);
+
+export const APP_DOMAIN = FRAME_ORIGINS[0]!;
 
 // An origin comparison, not a prefix test. `startsWith` accepted
 // https://app.kamai.io.evil.tld and https://app.kamai.io@evil.tld — the latter's real
@@ -155,11 +157,14 @@ export function toolMeta(
   };
 }
 
-export function resourceMeta(name: WidgetName): Record<string, unknown> {
+// ui.domain is host-defined: Claude refuses to render any value but its <hash>.claudemcpcontent.com.
+export function resourceMeta(name: WidgetName, chatgpt = false): Record<string, unknown> {
   const csp = CSP[name];
   const ui: Record<string, unknown> = { prefersBorder: true };
   if (csp) ui.csp = csp;
+  if (chatgpt) ui.domain = APP_DOMAIN;
   const meta: Record<string, unknown> = { ui };
   if (csp) meta["openai/widgetCSP"] = legacyCsp(csp);
+  if (chatgpt) meta["openai/widgetDomain"] = APP_DOMAIN;
   return meta;
 }

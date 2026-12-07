@@ -17,6 +17,53 @@ export function resultCost(value: unknown): number {
   return json.length + JSON.stringify(json).length;
 }
 
+// Hosts whose result ceiling RESULT_BUDGET was measured on (claude.ai in characters, Copilot took 92 KB of
+// text). Any other client, Claude Code and ChatGPT included until measured, is held to TEXT_BYTES:
+// Claude Code refused list_blueprints' 65,712-byte answer, 40,034 tokens (1.64 bytes a token), at its 25,000-token
+// limit (2026-11-30).
+const WIDE_FAMILIES: ReadonlySet<string> = new Set(["claude", "copilot"]);
+export const TEXT_BYTES = 30_000;
+
+/** What `value` costs the caller's host: both copies on a measured host, its UTF-8 bytes on any other. */
+export function hostCost(value: unknown, family: string | undefined): number {
+  return WIDE_FAMILIES.has(family ?? "") ? resultCost(value) : Buffer.byteLength(JSON.stringify(value), "utf8");
+}
+
+/** What the caller's host takes, in hostCost's units. */
+export function hostRoom(family: string | undefined): number {
+  return WIDE_FAMILIES.has(family ?? "") ? RESULT_BUDGET - NOTE_RESERVE : TEXT_BYTES;
+}
+
+/** Whether `result` is within what the caller's host takes. */
+export function fitsHost(result: unknown, family: string | undefined): boolean {
+  return hostCost(result, family) <= hostRoom(family);
+}
+
+/** The entries of `items` in their order whose costs fit what is left of every room. An entry that does not fit
+ * is passed over and the next one is tried: one heavy entry never hides the lighter ones after it. */
+export function pickInOrder<T>(
+  items: readonly T[],
+  rooms: readonly number[],
+  costs: (item: T) => readonly number[],
+  max = Infinity,
+): T[] {
+  const left = [...rooms];
+  const picked: T[] = [];
+  for (const item of items) {
+    if (picked.length >= max) break;
+    const cost = costs(item);
+    if (cost.some((c, i) => c > left[i]!)) continue;
+    cost.forEach((c, i) => (left[i]! -= c));
+    picked.push(item);
+  }
+  return picked;
+}
+
+/** An estimate of a list entry holding `rows` rows like `row`, under `measure`. */
+export function entryCost(measure: (value: unknown) => number, shell: unknown, row: unknown, rows: number): number {
+  return measure(shell) + rows * (measure(row) + 2) + 2;
+}
+
 /** Drop entries from the END of `list` (which must be an array inside `result`) until the
  * whole result fits RESULT_BUDGET. Never below one entry: a result with nothing in it
  * answers nothing, and one oversized entry is reported rather than silently dropped.

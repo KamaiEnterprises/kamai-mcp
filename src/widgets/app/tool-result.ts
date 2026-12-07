@@ -14,6 +14,21 @@ function unwrap(value: unknown): unknown {
  */
 export function parseToolResultParams(params: JsonRecord | undefined): unknown {
   if (!params) return undefined;
+  return withWidgetMeta(contentOf(params), params._meta);
+}
+
+const WIDGET_META = "kamai/widget";
+
+/** The widget-only part of a result (`_meta["kamai/widget"]`: on ChatGPT `toolResponseMetadata`), laid over the payload.
+ * The model never sees `_meta`, so this is where a signed image link travels. */
+export function withWidgetMeta(payload: unknown, meta: unknown): unknown {
+  const extra = meta && typeof meta === "object" ? (meta as JsonRecord)[WIDGET_META] : undefined;
+  if (!extra || typeof extra !== "object" || Array.isArray(extra)) return payload;
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return payload;
+  return { ...(payload as JsonRecord), ...(extra as JsonRecord) };
+}
+
+function contentOf(params: JsonRecord): unknown {
   if (params.structuredContent !== undefined && params.structuredContent !== null) {
     return unwrap(params.structuredContent);
   }
@@ -43,4 +58,25 @@ export function parseInjectedToolResult(value: unknown): unknown {
   }
   if (typeof value === "object") return unwrap(value);
   return undefined;
+}
+
+/** `next_cursor` of a raw tool result: `_meta["kamai/widget"]` first, else the JSON text the result carries. */
+export function nextCursorOf(result: unknown): string | null {
+  if (!result || typeof result !== "object") return null;
+  const record = unwrap(result) as JsonRecord;
+  const meta = record._meta && typeof record._meta === "object" ? (record._meta as JsonRecord)[WIDGET_META] : undefined;
+  if (meta && typeof meta === "object" && "next_cursor" in (meta as JsonRecord)) {
+    const value = (meta as JsonRecord).next_cursor;
+    return typeof value === "string" && value ? value : null;
+  }
+  const block = Array.isArray(record.content) ? record.content[0] : null;
+  if (block && typeof block === "object" && typeof (block as JsonRecord).text === "string") {
+    try {
+      const value = (JSON.parse((block as JsonRecord).text as string) as JsonRecord).next_cursor;
+      return typeof value === "string" && value ? value : null;
+    } catch {
+      return null;
+    }
+  }
+  return null;
 }

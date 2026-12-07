@@ -1,8 +1,10 @@
-import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/client";
+import { Client } from "@modelcontextprotocol/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { buildServer } from "./server.ts";
+import { convertedReply, stubConvertedSheet } from "./testing/converted-sheet.ts";
+import { connect, errorText, structured, stubApi } from "./testing/harness.ts";
 
 /** A floor plan states no vertical dimension, so every height this tool writes
  * is a figure a person supplied. The tests are weighted at the seams that
@@ -325,7 +327,7 @@ describe("set_opening_height", () => {
       name: "set_opening_height",
       arguments: { blueprint_id: "bp1", project_id: "pr1", ids: ["op-1"], height: 90, height_unit: "cm", height_quote: "90 cm doors" },
     });
-    expect(JSON.stringify(result.content)).toMatch(/set it with set_scale/);
+    expect(JSON.stringify(result.content)).toMatch(/scale printed on the sheet, as the user reads it, can be set with set_scale/);
   });
 
   it("sends the selection once when the sheet turns out to have no scale", async () => {
@@ -465,7 +467,531 @@ describe("set_opening_height", () => {
       },
     });
     expect(result.isError).toBe(true);
-    expect(JSON.stringify(result.content)).toMatch(/split the selection/i);
+    expect(JSON.stringify(result.content)).toMatch(/a larger selection goes in several calls/i);
     expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+/** Data-integrity phase 1: on a converted sheet the door or window holds the height, in
+ * metres, and its wall-surface pieces follow it. The tool takes either id, writes each
+ * opening ONCE however many of its pieces were passed, and says both sides follow. */
+describe("set_opening_height on a converted sheet", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const QUOTE = "the doors are 7 ft tall";
+  const height = { height: 7, height_unit: "ft", height_quote: QUOTE };
+  type Row = Record<string, unknown>;
+
+  it("writes a door once when it is given both of its pieces", async () => {
+    const calls = stubConvertedSheet();
+    const client = await connect({ integrityTools: true });
+    const result = await client.callTool({
+      name: "set_opening_height",
+      arguments: { blueprint_id: "bp1", project_id: "pr1", ids: ["p1a", "p1b"], ...height },
+    });
+    expect(result.isError, errorText(result)).toBeFalsy();
+    expect(calls.map((c) => c.path)).toEqual(["/v1/blueprints/bp1/features/p1a"]);
+    expect(calls[0]!.body).toEqual({ height: { value: 7, unit: "ft", quote: QUOTE } });
+    const out = structured<Row>(result);
+    expect(out.changed).toBe(1);
+    const written = out.written as Row[];
+    expect(written).toHaveLength(1);
+    expect(written[0]).toMatchObject({ opening_id: "d1", resolved_from: "p1a", feature_class: "opening" });
+    expect((written[0]!.pieces as Row[]).map((p) => p.id)).toEqual(["p1a", "p1b"]);
+    expect(out.covered).toEqual([{ id: "p1b", opening_id: "d1" }]);
+    expect(out.refused).toEqual([]);
+    expect(String(out.effect)).toMatch(/both sides of the wall/);
+    expect(String(out.effect)).toMatch(/in metres/);
+  });
+
+  it("takes the door's own id", async () => {
+    const calls = stubConvertedSheet();
+    const client = await connect({ integrityTools: true });
+    const result = await client.callTool({
+      name: "set_opening_height",
+      arguments: { blueprint_id: "bp1", project_id: "pr1", ids: ["d1"], ...height },
+    });
+    expect(calls.map((c) => c.path)).toEqual(["/v1/blueprints/bp1/features/d1"]);
+    expect((structured<Row>(result).written as Row[])[0]).toMatchObject({ opening_id: "d1", resolved_from: null });
+    expect(structured<Row>(result)).not.toHaveProperty("covered");
+  });
+
+  it("writes each opening once across a mixed selection, in order", async () => {
+    const calls = stubConvertedSheet();
+    const client = await connect({ integrityTools: true });
+    const result = await client.callTool({
+      name: "set_opening_height",
+      arguments: { blueprint_id: "bp1", project_id: "pr1", ids: ["p1a", "w2", "p1b", "p2a", "d1", "p3b", "p3a", "p1a"], ...height },
+    });
+    expect(calls.map((c) => c.path.split("/").pop())).toEqual(["p1a", "w2", "p3b"]);
+    const out = structured<Row>(result);
+    expect(out.changed).toBe(3);
+    expect((out.written as Row[]).map((r) => r.opening_id)).toEqual(["d1", "w2", "d3"]);
+    expect(out.covered).toEqual([
+      { id: "p1b", opening_id: "d1" },
+      { id: "p2a", opening_id: "w2" },
+      { id: "d1", opening_id: "d1" },
+      { id: "p3a", opening_id: "d3" },
+      { id: "p1a", opening_id: "d1" },
+    ]);
+  });
+
+  it("never has two writes of one sheet in flight on a converted sheet", async () => {
+    let inFlight = 0;
+    let peak = 0;
+    const sent: string[] = [];
+    vi.stubGlobal("fetch", async (url: URL, init?: RequestInit) => {
+      inFlight += 1;
+      peak = Math.max(peak, inFlight);
+      await new Promise((resolve) => setTimeout(resolve, 2));
+      inFlight -= 1;
+      const id = decodeURIComponent(String(url).split("/features/")[1]!.split("?")[0]!);
+      sent.push(id);
+      const reply = convertedReply(id, JSON.parse(String(init?.body)) as Record<string, unknown>);
+      return new Response(JSON.stringify(reply.body), { status: reply.status, headers: { "content-type": "application/json" } });
+    });
+    const client = await connect({ integrityTools: true });
+    const result = await client.callTool({
+      name: "set_opening_height",
+      arguments: { blueprint_id: "bp1", project_id: "pr1", ids: ["d1", "w2", "p1b", "d3", "d4", "p3a", "p2a"], ...height },
+    });
+    expect(structured<Row>(result).changed).toBe(4);
+    expect(sent).toEqual(["d1", "w2", "d3", "d4"]);
+    expect(peak).toBe(1);
+  });
+
+  // Flag off is develop's tool: the selection goes to Kamai's opening-pieces batch route in one
+  // call, and what a converted sheet does with a piece is that route's to decide.
+  it("sends the selection to the batch route in one call with the flag off", async () => {
+    const calls = stubApi({
+      "POST /v1/projects/pr1/blueprints/bp1/opening-pieces": {
+        body: { applied: true, changed: 1, fields: ["height"], written: [{ id: "p1a", feature_class: "wall_surface_with_opening" }], refused: [] },
+      },
+    });
+    const client = await connect({ integrityTools: false });
+    const result = await client.callTool({
+      name: "set_opening_height",
+      arguments: { blueprint_id: "bp1", project_id: "pr1", ids: ["p1a", "p1b"], ...height },
+    });
+    expect(result.isError, errorText(result)).toBeFalsy();
+    expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(["POST /v1/projects/pr1/blueprints/bp1/opening-pieces"]);
+    expect((calls[0]!.body as Row).ids).toEqual(["p1a", "p1b"]);
+    expect(structured<Row>(result).changed).toBe(1);
+  });
+
+  it("sends a sill as the user stated it, unconverted", async () => {
+    const calls = stubConvertedSheet();
+    const client = await connect({ integrityTools: true });
+    const result = await client.callTool({
+      name: "set_opening_height",
+      arguments: { blueprint_id: "bp1", project_id: "pr1", ids: ["w2"], sill: 90, sill_unit: "cm", sill_quote: "a 90 cm sill" },
+    });
+    expect(result.isError, errorText(result)).toBeFalsy();
+    expect(calls[0]!.body).toEqual({ sill: { value: 90, unit: "cm", quote: "a 90 cm sill" } });
+    const out = structured<Row>(result);
+    expect(out.fields).toEqual(["sill"]);
+    expect((out.written as Row[])[0]).toMatchObject({ sill_m: 0.9 });
+    // phase 1 stores the sill and prices nothing with it
+    expect(String(out.effect)).toMatch(/take no account of the sill yet/);
+  });
+
+  it("sends height and sill together in one request", async () => {
+    const calls = stubConvertedSheet();
+    const client = await connect({ integrityTools: true });
+    const result = await client.callTool({
+      name: "set_opening_height",
+      arguments: {
+        blueprint_id: "bp1",
+        project_id: "pr1",
+        ids: ["p2a"],
+        height: 120,
+        height_unit: "cm",
+        height_quote: "windows 120 cm high",
+        sill: 90,
+        sill_unit: "cm",
+        sill_quote: "sill at 90 cm",
+      },
+    });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.body).toEqual({
+      height: { value: 120, unit: "cm", quote: "windows 120 cm high" },
+      sill: { value: 90, unit: "cm", quote: "sill at 90 cm" },
+    });
+    expect(structured<Row>(result).fields).toEqual(["height", "sill"]);
+  });
+
+  for (const [label, args, pattern] of [
+    ["a sill without its words", { sill: 90, sill_unit: "cm" }, /sill_quote/],
+    ["a sill without its unit", { sill: 90, sill_quote: "90 cm sill" }, /sill_unit/],
+    ["sill words with no sill", { sill_quote: "90 cm sill", tag: "window" }, /without a sill/],
+    ["a negative sill", { sill: -1, sill_unit: "cm", sill_quote: "-1 cm" }, /./],
+  ] as const) {
+    it(`refuses ${label}, before calling the API`, async () => {
+      const fetch = vi.fn();
+      vi.stubGlobal("fetch", fetch);
+      const client = await connect({ integrityTools: true });
+      const result = await client.callTool({
+        name: "set_opening_height",
+        arguments: { blueprint_id: "bp1", project_id: "pr1", ids: ["w2"], ...args },
+      });
+      expect(result.isError).toBe(true);
+      expect(errorText(result)).toMatch(pattern);
+      expect(fetch).not.toHaveBeenCalled();
+    });
+  }
+
+  it("asks for a height, a sill or a tag when given none", async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    const client = await connect({ integrityTools: true });
+    const result = await client.callTool({
+      name: "set_opening_height",
+      arguments: { blueprint_id: "bp1", project_id: "pr1", ids: ["w2"] },
+    });
+    expect(result.isError).toBe(true);
+    expect(errorText(result)).toMatch(/height[^.]*sill[^.]*tag/);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("drops a sill the schema does not offer with the flag off", async () => {
+    const calls = stubConvertedSheet();
+    const client = await connect({ integrityTools: false });
+    await client.callTool({
+      name: "set_opening_height",
+      arguments: { blueprint_id: "bp1", project_id: "pr1", ids: ["w2"], tag: "window", sill: 90, sill_unit: "cm", sill_quote: "90 cm" },
+    });
+    expect(calls[0]!.body).toEqual({ ids: ["w2"], tag: "window" });
+  });
+
+  // An opening's id on a sheet that is not converted: the API layer turns it away
+  // (`legacy_sheet`), and the pieces on the same sheet are still written.
+  for (const [label, reply] of [
+    ["as an extension member", { status: 409, body: { code: "invalid_request", reason: "legacy_sheet", detail: "x" } }],
+    ["as its code", { status: 409, body: { code: "legacy_sheet", detail: "x" } }],
+  ] as const) {
+    it(`says to write the pieces on a sheet that is not converted (${label})`, async () => {
+      const calls = stubConvertedSheet({ d9: reply });
+      const client = await connect({ integrityTools: true, queryTools: true });
+      const result = await client.callTool({
+        name: "set_opening_height",
+        arguments: { blueprint_id: "bp1", project_id: "pr1", ids: ["d9", "p1a"], ...height },
+      });
+      expect(calls).toHaveLength(2);
+      const out = structured<Row>(result);
+      expect((out.written as Row[]).map((r) => r.id)).toEqual(["p1a"]);
+      const reason = String((out.refused as Row[])[0]!.reason);
+      expect(reason).toMatch(/not converted/);
+      expect(reason).toContain("wall_surface_with_opening");
+      expect(reason).toContain("find_elements with category opening_pieces");
+      expect(reason).not.toMatch(/\b409\b/);
+    });
+  }
+
+  it("names doors, windows and their pieces when an element is none of them", async () => {
+    stubConvertedSheet({
+      "wall-9": { status: 409, body: { code: "invalid_request", reason: "wrong_class", detail: "That element is class wall." } },
+    });
+    const client = await connect({ integrityTools: true });
+    const result = await client.callTool({
+      name: "set_opening_height",
+      arguments: { blueprint_id: "bp1", project_id: "pr1", ids: ["wall-9"], ...height },
+    });
+    expect(result.isError).toBe(true);
+    const said = errorText(result);
+    expect(said).toMatch(/not a door or window/);
+    expect(said).toContain("wall_surface_with_opening");
+    expect(said).not.toMatch(/An opening itself is not one of them/);
+  });
+
+  it("says a split wall surface follows its doors and windows", async () => {
+    stubConvertedSheet({ f7: { status: 409, body: { code: "invalid_request", reason: "derived", detail: "x" } } });
+    const client = await connect({ integrityTools: true });
+    const result = await client.callTool({
+      name: "set_opening_height",
+      arguments: { blueprint_id: "bp1", project_id: "pr1", ids: ["f7", "d1"], ...height },
+    });
+    const out = structured<Row>(result);
+    expect((out.written as Row[]).map((r) => r.opening_id)).toEqual(["d1"]);
+    expect(String((out.refused as Row[])[0]!.reason)).toMatch(/follows the doors and windows on it/);
+  });
+
+  // A refusal that is about the element, not the body (a sill on a door): the rest of the
+  // selection still goes out. The API layer marks it with a `reason`.
+  it("keeps going past a per-element refusal that carries a reason", async () => {
+    const calls = stubConvertedSheet({
+      d1: { status: 422, body: { code: "invalid_request", reason: "door_has_no_sill", detail: "A door has no sill." } },
+    });
+    const client = await connect({ integrityTools: true });
+    const result = await client.callTool({
+      name: "set_opening_height",
+      arguments: { blueprint_id: "bp1", project_id: "pr1", ids: ["d1", "w2", "d3"], sill: 90, sill_unit: "cm", sill_quote: "sills at 90 cm" },
+    });
+    // a sill alone: nothing else to send to a door, so no second request
+    expect(calls).toHaveLength(3);
+    const out = structured<Row>(result);
+    expect((out.written as Row[]).map((r) => r.opening_id)).toEqual(["w2"]);
+    expect(out.refused).toEqual([
+      { id: "d1", reason: "A door has no sill.", code: "door_has_no_sill" },
+      { id: "d3", reason: "a door has no sill; sill_m is for windows", code: "sill_on_door" },
+    ]);
+    expect(out).not.toHaveProperty("partly_written");
+  });
+
+  it("still stops at the first refusal of the words themselves", async () => {
+    const unwitnessed = { status: 422, body: { code: "invalid_request", detail: "height must be a height the user stated" } };
+    const calls = stubConvertedSheet({ d1: unwitnessed, w2: unwitnessed, d3: unwitnessed });
+    const client = await connect({ integrityTools: true });
+    const result = await client.callTool({
+      name: "set_opening_height",
+      arguments: { blueprint_id: "bp1", project_id: "pr1", ids: ["d1", "w2", "d3"], ...height },
+    });
+    expect(result.isError).toBe(true);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("names calculate_wall_surface_area in the effect only when that tool exists", async () => {
+    stubConvertedSheet();
+    const withQuery = await connect({ integrityTools: true, queryTools: true });
+    const on = await withQuery.callTool({
+      name: "set_opening_height",
+      arguments: { blueprint_id: "bp1", project_id: "pr1", ids: ["d1"], ...height },
+    });
+    expect(String(structured<Row>(on).effect)).toContain("calculate_wall_surface_area");
+    const without = await connect({ integrityTools: true, queryTools: false });
+    const off = await without.callTool({
+      name: "set_opening_height",
+      arguments: { blueprint_id: "bp1", project_id: "pr1", ids: ["d1"], ...height },
+    });
+    expect(String(structured<Row>(off).effect)).not.toContain("calculate_wall_surface_area");
+  });
+
+  // ── FIX-SPEC C1: width ─────────────────────────────────────────────────────────────
+  it("sends a width in metres and reports the width the sheet now holds", async () => {
+    const calls = stubConvertedSheet();
+    const client = await connect({ integrityTools: true, queryTools: true });
+    const result = await client.callTool({
+      name: "set_opening_height",
+      arguments: { blueprint_id: "bp1", project_id: "pr1", ids: ["p1a", "p1b", "w2"], width_m: 0.9 },
+    });
+    expect(result.isError, errorText(result)).toBeFalsy();
+    expect(calls.map((c) => c.path.split("/").pop())).toEqual(["p1a", "w2"]);
+    expect(calls[0]!.body).toEqual({ width_m: 0.9 });
+    const out = structured<Row>(result);
+    expect(out.fields).toEqual(["width"]);
+    expect((out.written as Row[]).map((r) => [r.opening_id, r.width_m])).toEqual([["d1", 0.9], ["w2", 0.9]]);
+    expect(String(out.effect)).toMatch(/resized about its centre/);
+    expect(String(out.effect)).toContain("calculate_wall_surface_area");
+    expect(out).not.toHaveProperty("partly_written");
+  });
+
+  it("sends a width with a height in one request", async () => {
+    const calls = stubConvertedSheet();
+    const client = await connect({ integrityTools: true });
+    await client.callTool({
+      name: "set_opening_height",
+      arguments: { blueprint_id: "bp1", project_id: "pr1", ids: ["d1"], ...height, width_m: 1.1 },
+    });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.body).toEqual({ height: { value: 7, unit: "ft", quote: QUOTE }, width_m: 1.1 });
+  });
+
+  for (const width of [0.1, 6.5, 0]) {
+    it(`refuses a width of ${width} metres before calling the API`, async () => {
+      const fetch = vi.fn();
+      vi.stubGlobal("fetch", fetch);
+      const client = await connect({ integrityTools: true });
+      const result = await client.callTool({
+        name: "set_opening_height",
+        arguments: { blueprint_id: "bp1", project_id: "pr1", ids: ["d1"], width_m: width, tag: "door" },
+      });
+      expect(result.isError).toBe(true);
+      expect(fetch).not.toHaveBeenCalled();
+    });
+  }
+
+  it("says no width was stored when the sheet is not converted", async () => {
+    vi.stubGlobal("fetch", async (url: URL) => {
+      const id = decodeURIComponent(String(url).split("/features/")[1]!.split("?")[0]!);
+      return new Response(
+        JSON.stringify({ id, tag: "door", height_units: 100, height_m: 2.2, feature_class: "wall_surface_with_opening" }),
+        { headers: { "content-type": "application/json" } },
+      );
+    });
+    const client = await connect({ integrityTools: true });
+    const result = await client.callTool({
+      name: "set_opening_height",
+      arguments: { blueprint_id: "bp1", project_id: "pr1", ids: ["op-1"], ...height, width_m: 0.9 },
+    });
+    const out = structured<Row>(result);
+    expect(out.partly_written).toEqual([{ id: "op-1", not_written: ["width"], reason: expect.stringMatching(/not converted/) }]);
+  });
+
+  // A width alone on a sheet that is not converted stores nothing, so it
+  // is a failed call, never "applied".
+  // And each id still gets its own reason (a wall is a wrong class).
+  it("fails a width-only call on a sheet that is not converted, each id with its own reason", async () => {
+    const sent: string[] = [];
+    vi.stubGlobal("fetch", async (url: URL) => {
+      const id = decodeURIComponent(String(url).split("/features/")[1]!.split("?")[0]!);
+      sent.push(id);
+      if (id === "wall-9") {
+        return new Response(JSON.stringify({ code: "invalid_request", reason: "wrong_class", detail: "class wall" }), {
+          status: 409,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      return new Response(
+        JSON.stringify({ id, tag: "door", height_units: null, height_m: null, feature_class: "wall_surface_with_opening" }),
+        { headers: { "content-type": "application/json" } },
+      );
+    });
+    const client = await connect({ integrityTools: true });
+    const result = await client.callTool({
+      name: "set_opening_height",
+      arguments: { blueprint_id: "bp1", project_id: "pr1", ids: ["op-1", "op-2", "wall-9"], width_m: 0.9 },
+    });
+    expect(result.isError).toBe(true);
+    const said = errorText(result);
+    expect(said).toMatch(/^Nothing was written\. /);
+    expect(said).toMatch(/op-1: [^]*not converted/);
+    expect(said).toMatch(/wall-9: That element is not a door or window/);
+    expect(sent.sort()).toEqual(["op-1", "op-2", "wall-9"]);
+  });
+
+  // ── FIX-SPEC C3: 422 {code, message} ──────────────────────────────────────────────
+  for (const [label, status, body] of [
+    ["bare", 422, { code: "width_out_of_range", message: "A door or window is between 0.2 and 6 metres wide." }],
+    ["wrapped by FastAPI", 422, { detail: { code: "width_out_of_range", message: "A door or window is between 0.2 and 6 metres wide." } }],
+    ["sent as a 400", 400, { code: "width_out_of_range", message: "A door or window is between 0.2 and 6 metres wide." }],
+  ] as const) {
+    it(`reads a {code, message} refusal as that element's (${label})`, async () => {
+      const calls = stubConvertedSheet({ d1: { status, body } });
+      const client = await connect({ integrityTools: true });
+      const result = await client.callTool({
+        name: "set_opening_height",
+        arguments: { blueprint_id: "bp1", project_id: "pr1", ids: ["d1", "w2"], width_m: 2 },
+      });
+      expect(result.isError, errorText(result)).toBeFalsy();
+      expect(calls).toHaveLength(2);
+      const out = structured<Row>(result);
+      expect((out.written as Row[]).map((r) => r.opening_id)).toEqual(["w2"]);
+      expect(out.refused).toEqual([
+        { id: "d1", reason: "A door or window is between 0.2 and 6 metres wide.", code: "width_out_of_range" },
+      ]);
+    });
+  }
+
+  it("puts a plain sentence on a 422 code that came without a message", async () => {
+    stubConvertedSheet({ d1: { status: 422, body: { detail: { code: "width_out_of_range" } } } });
+    const client = await connect({ integrityTools: true });
+    const result = await client.callTool({
+      name: "set_opening_height",
+      arguments: { blueprint_id: "bp1", project_id: "pr1", ids: ["d1", "w2"], width_m: 2 },
+    });
+    const refused = structured<Row>(result).refused as Row[];
+    expect(refused[0]).toMatchObject({ id: "d1", code: "width_out_of_range" });
+    expect(String(refused[0]!.reason)).toMatch(/not one a door or window can have/);
+  });
+
+  for (const [queryTools, pattern] of [
+    [false, /no usable scale[^.]*width/],
+    [true, /set_scale/],
+  ] as const) {
+    it(`stops at a sheet with no scale, said as no_scale (query tools ${queryTools ? "on" : "off"})`, async () => {
+      const noScale = { status: 422, body: { detail: { code: "no_scale" } } };
+      const calls = stubConvertedSheet({ d1: noScale, w2: noScale, d3: noScale });
+      const client = await connect({ integrityTools: true, queryTools });
+      const result = await client.callTool({
+        name: "set_opening_height",
+        arguments: { blueprint_id: "bp1", project_id: "pr1", ids: ["d1", "w2", "d3"], width_m: 1 },
+      });
+      expect(result.isError).toBe(true);
+      expect(calls).toHaveLength(1);
+      expect(errorText(result)).toMatch(pattern);
+      expect(errorText(result)).not.toMatch(/\b422\b|no_scale/);
+    });
+  }
+
+  it("still reads an older API layer's 409 {error} as the sheet not being converted", async () => {
+    stubConvertedSheet({ d9: { status: 409, body: { detail: { error: "legacy_sheet", message: "not converted" } } } });
+    const client = await connect({ integrityTools: true, queryTools: true });
+    const result = await client.callTool({
+      name: "set_opening_height",
+      arguments: { blueprint_id: "bp1", project_id: "pr1", ids: ["d9", "w2"], ...height },
+    });
+    const out = structured<Row>(result);
+    expect((out.written as Row[]).map((r) => r.opening_id)).toEqual(["w2"]);
+    expect(String((out.refused as Row[])[0]!.reason)).toContain("find_elements with category opening_pieces");
+  });
+
+  // ── REVIEW P3: a sill on a mixed selection of doors and windows ───────────────────
+  it("still writes a door's height when its sill is refused, and says the sill was not stored", async () => {
+    const calls = stubConvertedSheet();
+    const client = await connect({ integrityTools: true });
+    const result = await client.callTool({
+      name: "set_opening_height",
+      arguments: {
+        blueprint_id: "bp1",
+        project_id: "pr1",
+        ids: ["d1", "w2"],
+        ...height,
+        sill: 90,
+        sill_unit: "cm",
+        sill_quote: "sills at 90 cm",
+      },
+    });
+    expect(result.isError, errorText(result)).toBeFalsy();
+    expect(calls.map((c) => [c.path.split("/").pop(), Object.keys(c.body as Row).sort().join(",")])).toEqual([
+      ["d1", "height,sill"],
+      ["d1", "height"],
+      ["w2", "height,sill"],
+    ]);
+    const out = structured<Row>(result);
+    expect((out.written as Row[]).map((r) => r.opening_id)).toEqual(["d1", "w2"]);
+    expect(out.refused).toEqual([]);
+    expect(out.partly_written).toEqual([{ id: "d1", not_written: ["sill"], reason: "a door has no sill; sill_m is for windows" }]);
+  });
+
+  it("drops the sill alone when the door's refusal is a {code, message}", async () => {
+    const calls = stubConvertedSheet({
+      d1: (call) =>
+        (call.body as Row).sill
+          ? { status: 422, body: { detail: { code: "sill_on_door", message: "A door has no sill." } } }
+          : convertedReply("d1", call.body as Row),
+    });
+    const client = await connect({ integrityTools: true });
+    const result = await client.callTool({
+      name: "set_opening_height",
+      arguments: { blueprint_id: "bp1", project_id: "pr1", ids: ["d1"], ...height, sill: 90, sill_unit: "cm", sill_quote: "90 cm" },
+    });
+    expect(calls).toHaveLength(2);
+    expect(structured<Row>(result).partly_written).toEqual([{ id: "d1", not_written: ["sill"], reason: "A door has no sill." }]);
+  });
+
+  it("keeps the old fan-out, four at a time, on a sheet that is not converted", async () => {
+    let inFlight = 0;
+    let peak = 0;
+    vi.stubGlobal("fetch", async (url: URL) => {
+      inFlight += 1;
+      peak = Math.max(peak, inFlight);
+      await new Promise((resolve) => setTimeout(resolve, 1));
+      inFlight -= 1;
+      const id = decodeURIComponent(String(url).split("/features/")[1]!.split("?")[0]!);
+      return new Response(
+        JSON.stringify({ id, tag: "door", height_units: null, height_m: null, feature_class: "wall_surface_with_opening" }),
+        { headers: { "content-type": "application/json" } },
+      );
+    });
+    const client = await connect({ integrityTools: true });
+    const result = await client.callTool({
+      name: "set_opening_height",
+      arguments: { blueprint_id: "bp1", project_id: "pr1", ids: Array.from({ length: 12 }, (_, i) => `op-${i}`), tag: "door" },
+    });
+    const out = structured<Row>(result);
+    expect(out.changed).toBe(12);
+    expect(out).not.toHaveProperty("covered");
+    expect(out).not.toHaveProperty("effect");
+    expect(peak).toBeGreaterThan(1);
+    expect(peak).toBeLessThanOrEqual(4);
   });
 });

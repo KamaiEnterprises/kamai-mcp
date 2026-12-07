@@ -1,0 +1,66 @@
+{
+  "project_id": "projRedrawScope",
+  "project_name": "Redraw scope",
+  "source": "count",
+  "language": "en",
+  "blueprints": [
+    {
+      "blueprint_id": "bpRD_p1",
+      "name": "LEVEL 1 FLOOR PLAN"
+    },
+    {
+      "blueprint_id": "bpRD_p2",
+      "name": "LEVEL 2 FLOOR PLAN"
+    }
+  ],
+  "columns": [
+    {
+      "key": "count",
+      "label": "Count",
+      "type": "count",
+      "align": "right"
+    },
+    {
+      "key": "area",
+      "label": "Area",
+      "type": "area",
+      "align": "right"
+    },
+    {
+      "key": "perimeter",
+      "label": "Perimeter",
+      "type": "length",
+      "align": "right"
+    }
+  ],
+  "rows": [
+    {
+      "index": 0,
+      "cells": {
+        "count": 5,
+        "area": "80.00 m²",
+        "perimeter": "80.00 m"
+      },
+      "kind": "item",
+      "element_ids": {
+        "bpRD_p1": [
+          "p1r0",
+          "p1r1",
+          "p1r2"
+        ],
+        "bpRD_p2": [
+          "p2r0",
+          "p2r1"
+        ]
+      },
+      "element_count": 5,
+      "element_ids_truncated": false,
+      "key": {}
+    }
+  ],
+  "notes": [
+    "Rooms are counted on the architectural sheets only; the electrical sheets were left out, as they usually redraw the same rooms. To include them, ask for every sheet or name those sheets.",
+    "Plans that draw a level again where its general floor plan is already counted (demolition, finish, signage, furniture, life-safety, power or enlarged plans) were left out: LEVEL 1 FINISH PLAN."
+  ],
+  "problems": []
+}

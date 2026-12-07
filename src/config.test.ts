@@ -49,3 +49,34 @@ describe("PostHog host", () => {
     expect((await load({ POSTHOG_HOST: "https://eu.i.posthog.com/" })).POSTHOG_HOST).toBe("https://eu.i.posthog.com");
   });
 });
+
+describe("KAMAI_INTEGRITY_TOOLS", () => {
+  it("is off unless set to on", async () => {
+    expect((await load({ KAMAI_INTEGRITY_TOOLS: undefined })).INTEGRITY_TOOLS).toBe(false);
+    expect((await load({ KAMAI_INTEGRITY_TOOLS: "true" })).INTEGRITY_TOOLS).toBe(false);
+    expect((await load({ KAMAI_INTEGRITY_TOOLS: " on " })).INTEGRITY_TOOLS).toBe(true);
+  });
+});
+
+// the sign-in service parses the same variable with a trim: a value written "a, b" must list the same clients on both services.
+describe("ONEDRIVE_CONNECT_CLIENT_IDS", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it.each([
+    [" mcpc_a , mcpc_b ,", ["mcpc_a", "mcpc_b"]],
+    ["mcpc_a", ["mcpc_a"]],
+    ["", []],
+    [" , ", []],
+  ])("%j lists %j", async (raw, ids) => {
+    vi.resetModules();
+    vi.stubEnv("ONEDRIVE_CONNECT_CLIENT_IDS", raw);
+    expect((await import("./config.ts")).ONEDRIVE_CLIENT_IDS).toEqual(ids);
+  });
+
+  it("unset lists nobody, whatever KAMAI_ONEDRIVE says", async () => {
+    vi.resetModules();
+    vi.stubEnv("KAMAI_ONEDRIVE", "on");
+    delete process.env.ONEDRIVE_CONNECT_CLIENT_IDS;
+    expect((await import("./config.ts")).ONEDRIVE_CLIENT_IDS).toEqual([]);
+  });
+});

@@ -1,4 +1,4 @@
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 
 import { api, resolveProject } from "../api.ts";
@@ -24,6 +24,8 @@ import {
   SHEET_TEXT_Q_GUIDE,
   SHEET_TEXT_ROOM_GUIDE,
   SHEET_TEXT_SOURCE_GUIDE,
+  BLUEPRINT_ID_PARAM,
+  PROJECT_ID_PARAM,
 } from "./descriptions.ts";
 import { printedTablesOutput, sheetTextOutput } from "./outputs.ts";
 
@@ -34,7 +36,7 @@ export const WORDS_PER_PAGE = 500;
 export const ROWS_PER_PAGE = 200;
 const MAX_FETCHES = 6;
 const OVERSIZED_NOTE =
-  "This page is still larger than a host delivers: ask for it again with a smaller limit, or narrow it with a filter.";
+  "This page is still larger than a host delivers: a smaller limit, or a filter that narrows it, gives a smaller page.";
 
 export function registerDrawingTextTools(server: McpServer, ctx: ToolContext): void {
   registerGetSheetText(server, ctx);
@@ -69,8 +71,8 @@ async function fittedPage<T extends Record<string, unknown>>(
 const unit = z.number().min(0).max(1);
 
 const sheetTextInput = z.strictObject({
-  blueprint_id: z.string().min(1),
-  project_id: z.string().min(1).optional(),
+  blueprint_id: z.string().min(1).describe(BLUEPRINT_ID_PARAM),
+  project_id: z.string().min(1).optional().describe(PROJECT_ID_PARAM),
   q: z.string().min(1).max(200).optional().describe(SHEET_TEXT_Q_GUIDE),
   room_id: z.string().min(1).optional().describe(SHEET_TEXT_ROOM_GUIDE),
   source: z.string().min(1).optional().describe(SHEET_TEXT_SOURCE_GUIDE),
@@ -120,7 +122,7 @@ function registerGetSheetText(server: McpServer, ctx: ToolContext): void {
 // ── get_printed_tables ────────────────────────────────────────────────────────────────
 
 const printedTablesInput = z.strictObject({
-  project_id: z.string().min(1).optional(),
+  project_id: z.string().min(1).optional().describe(PROJECT_ID_PARAM),
   blueprint_ids: z.array(z.string().min(1)).min(1).max(25).optional().describe(PRINTED_TABLES_BLUEPRINTS_GUIDE),
   table_id: z.string().min(1).optional().describe(PRINTED_TABLES_ID_GUIDE),
   q: z.string().min(1).max(200).optional().describe(PRINTED_TABLES_Q_GUIDE),
@@ -129,7 +131,10 @@ const printedTablesInput = z.strictObject({
   cursor: z.string().min(1).optional().describe(PRINTED_TABLES_CURSOR_GUIDE),
 });
 
-const NEED_SCOPE = "Pass project_id (list_blueprints lists them) or blueprint_ids.";
+const NEED_SCOPE =
+  "This needs project_id (list_blueprints lists them), blueprint_ids, or a table_id exactly as a list of tables returned it.";
+// The MCP contract's table id: the API layer builds and parses it the same way; change both together.
+const TABLE_ID = /^([A-Za-z0-9_-]+)\.(\d+)\.t(\d+)$/;
 
 function registerGetPrintedTables(server: McpServer, ctx: ToolContext): void {
   server.registerTool(
@@ -143,13 +148,16 @@ function registerGetPrintedTables(server: McpServer, ctx: ToolContext): void {
     },
     async (args) => {
       try {
-        const first = args.blueprint_ids?.[0];
+        const ofTable = !args.project_id && !args.blueprint_ids && args.table_id ? TABLE_ID.exec(args.table_id.trim())?.[1] : undefined;
+        const first = args.blueprint_ids?.[0] ?? ofTable;
         if (!args.project_id && !first) throw new BadArgument(NEED_SCOPE);
         const projectId = args.project_id ?? (await resolveProject(ctx.principal, first!));
         const body: Record<string, unknown> = {};
         for (const key of ["blueprint_ids", "table_id", "q", "format", "cursor"] as const) {
           if (args[key] !== undefined) body[key] = args[key];
         }
+        // The API layer answers not_found unless the table's blueprint is among blueprint_ids.
+        if (ofTable) body.blueprint_ids = [ofTable];
         const page = await fittedPage(
           args.limit ?? ROWS_PER_PAGE,
           (limit) => api.queryPrintedTables(ctx.principal, projectId, { ...body, limit }),

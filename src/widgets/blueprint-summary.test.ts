@@ -1,5 +1,5 @@
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { Client } from "@modelcontextprotocol/client";
+import { InMemoryTransport } from "@modelcontextprotocol/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { buildServer } from "../server.ts";
@@ -67,7 +67,8 @@ describe("view_blueprint model text", () => {
 
   it("asks Kamai for the whole sheet's class counts and relays them as they are", async () => {
     await viewBlueprint();
-    expect(new URL(seen.at(-1)!).searchParams.get("include")).toBe("classes");
+    const geometry = seen.filter((url) => new URL(url).pathname.endsWith("/geometry")).at(-1)!;
+    expect(new URL(geometry).searchParams.get("include")).toBe("classes");
   });
 
   it("fails rather than describe a ready sheet without its class counts", async () => {

@@ -29,6 +29,28 @@ const roomScope = z
     kind: z.string().nullish().describe("rooms | walls: what was narrowed; null when nothing was"),
   })
   .describe("Which sheets a project-wide room or wall query read. When narrowed, say so in one sentence.");
+const countScope = roomScope
+  .extend({
+    kind: z.string().nullish().describe("rooms | walls | openings | fixtures: what was narrowed; null when nothing was"),
+    family: z.string().nullish().describe("doors | windows | openings | fixtures: what a door, window or fixture query counted"),
+    left_out_sheets: z
+      .record(z.string(), z.array(z.string()))
+      .nullish()
+      .describe("The blueprints left out, by reason: doors and windows (mep_redraw, other_redraw, ...); rooms (<class>_redraw, superseded)"),
+    left_out_types: z
+      .array(z.object({ type: z.string(), sheets: z.array(z.string()) }))
+      .nullish()
+      .describe("A narrowed door, window or fixture query: the sheets left out, by kind of sheet, in order"),
+    kept_for_level: z
+      .array(z.object({ sheet: z.string(), level: z.string().nullish(), levels: z.array(z.string()).nullish(), discipline: z.string().nullish() }))
+      .nullish()
+      .describe("A fixture query: another discipline's plans kept because no architectural plan draws their levels"),
+    redraw_skip: z.string().nullish().describe("Rooms: why sheets that redraw a counted level were not left out (filtered_query)"),
+    notes: z
+      .array(z.object({ key: z.string(), params: z.record(z.string(), z.array(z.string())).optional(), text: z.record(z.string(), z.string()).optional() }))
+      .optional(),
+  })
+  .describe("Which sheets a project-wide room, wall, door, window or fixture query read. When narrowed, say so in one sentence.");
 const selection = z
   .string()
   .nullable()
@@ -37,6 +59,7 @@ const selection = z
 export const countElementsOutput = z.object({
   project_id: z.string(),
   project_name: z.string().nullish(),
+  handing_convention: z.enum(["us", "din"]).nullish(),
   blueprints: blueprints.optional(),
   group_by: z.array(z.string()).optional(),
   groups: z.array(
@@ -86,7 +109,7 @@ export const countElementsOutput = z.object({
   excluded_counts: excludedCounts.optional(),
   total_is_partial: z.boolean().optional(),
   notes,
-  room_scope: roomScope.optional(),
+  room_scope: countScope.optional(),
   selection: selection.optional(),
   truncated: z.boolean().optional(),
 });
@@ -94,6 +117,7 @@ export const countElementsOutput = z.object({
 export const findElementsOutput = z.object({
   project_id: z.string(),
   project_name: z.string().nullish(),
+  handing_convention: z.enum(["us", "din"]).nullish(),
   blueprints: blueprints.optional(),
   rows: z.array(
     z.object({
@@ -106,6 +130,7 @@ export const findElementsOutput = z.object({
       name: z.string().nullish(),
       tag: z.string().nullish(),
       handing: z.string().nullish(),
+      handing_din: z.string().nullish(),
       folder: z.string().nullish(),
       folder_path: z.string().nullish(),
       blueprint_discipline: z.string().nullish(),
@@ -130,9 +155,37 @@ export const findElementsOutput = z.object({
   excluded_counts: excludedCounts.optional(),
   total_is_partial: z.boolean().optional(),
   notes,
-  room_scope: roomScope.optional(),
+  room_scope: countScope.optional(),
   selection: selection.optional(),
   truncated: z.boolean().optional(),
+});
+
+// Data-integrity phase 1 (KAMAI_INTEGRITY_TOOLS on): what a converted sheet's rows add.
+// Declared only with the flag on, so with it off find_elements advertises what it did.
+export const findElementsOutputIntegrity = findElementsOutput.extend({
+  rows: z.array(
+    findElementsOutput.shape.rows.element.extend({
+      // The wall's texture group folder; a wall surface's is its wall's, derived on every read.
+      wall_group: z.string().nullish(),
+      read_only: z
+        .boolean()
+        .nullish()
+        .describe("True on a row Kamai derives from another element (a wall-surface piece follows its door or window). No tool edits it."),
+      opening_ref: z
+        .string()
+        .nullish()
+        .describe("On a read_only piece: the ref of the door or window it follows."),
+      type_source: z
+        .string()
+        .nullish()
+        .describe("On a door or window: detector (read off the drawing), user (set by a person) or assumed (type not known; wall-surface figures treat it as a window)."),
+    }),
+  ),
+});
+
+// KAMAI_INTEGRITY_TOOLS on: each group carries its wall group.
+export const countElementsOutputIntegrity = countElementsOutput.extend({
+  groups: z.array(countElementsOutput.shape.groups.element.extend({ wall_group: z.string().nullish() })),
 });
 
 export const wallSurfaceOutput = z.object({
@@ -188,6 +241,27 @@ export const wallSurfaceOutput = z.object({
   truncated: z.boolean().optional(),
 });
 
+// KAMAI_INTEGRITY_TOOLS on: each wall-faces room's figures split by wall group.
+export const wallSurfaceOutputIntegrity = wallSurfaceOutput.extend({
+  rooms: z.array(
+    wallSurfaceOutput.shape.rooms.element.extend({
+      wall_groups: z
+        .array(
+          z.object({
+            wall_group: z.string().nullish(),
+            net_wall_area: z.string().nullish(),
+            gross_wall_area: z.string().nullish(),
+            opening_area: z.string().nullish(),
+            wall_run: z.string().nullish(),
+            face_count: z.number().nullish(),
+          }),
+        )
+        .nullish(),
+      wall_groups_note: z.string().nullish(),
+    }),
+  ),
+});
+
 const scaleInfo = z.object({ label: z.string().nullish(), type: z.string().nullish(), units: z.string().nullish() });
 
 export const setScaleOutput = z.object({
@@ -214,6 +288,14 @@ export const setRotationOutput = z.object({
 });
 
 const cell = z.union([z.string(), z.number(), z.null()]);
+
+export const setScaleOutputIntegrity = setScaleOutput.extend({
+  stored_heights_reinterpreted: z
+    .number()
+    .describe(
+      "Opening heights still stored on pieces in drawing units, which now read differently. Heights on doors and windows are in metres and are not counted here. Restate the counted ones with set_opening_height.",
+    ),
+});
 
 export const renderTableOutput = z.object({
   project_id: z.string(),

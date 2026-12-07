@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { FileText, FolderOpen, LoaderCircle, RefreshCw, Upload } from "lucide-react";
 import { useDropzone } from "react-dropzone";
 
+import { quoted } from "../../quote";
 import { callTool, updateModelContext } from "./bridge";
 import {
   asArray,
@@ -26,6 +27,7 @@ import type {
   UploadTicket,
 } from "./types";
 import { useWidgetData } from "./useWidgetData";
+import { failureReason } from "./failure";
 
 const MAX_TRACK_MS = 20 * 60 * 1000;
 
@@ -55,12 +57,6 @@ function putFile(
   });
 }
 
-function failureReason(job: JobSummary): string {
-  if (job.error_code === "page_quota_exceeded") {
-    return "Your plan has no pages left. Upgrade in Kamai to process this blueprint.";
-  }
-  return job.error_message || "Processing failed. Try uploading this blueprint again.";
-}
 
 function JobRow({
   job,
@@ -150,8 +146,8 @@ export function UploadWidget() {
           });
           void updateModelContext(
             (ready.length
-              ? `Blueprint processing finished in ${project.name}. ${ready.length} blueprint(s) are ready.`
-              : `Blueprint processing failed in ${project.name}.`) + uploadReference(resultLink, tracked),
+              ? `Blueprint processing finished in ${quoted(project.name ?? "", "the project")}. ${ready.length} blueprint(s) are ready.`
+              : `Blueprint processing failed in ${quoted(project.name ?? "", "the project")}.`) + uploadReference(resultLink, tracked),
           );
           return;
         }

@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { CLIP_TIMEOUT_MS } from "./api.ts";
 import { connect, errorText, stubApi, structured } from "./testing/harness.ts";
+import { csvFits } from "./csv-table.ts";
+import { RESULT_BUDGET } from "./elements.ts";
 
 // `export` is a thin client like every other tool: it calls the MCP API layer with the user's
 // token. The export service and its credentials live behind that layer, never here.
@@ -127,10 +130,127 @@ describe("export", () => {
     await client.callTool({ name: "export", arguments: { project_id: "p1", format: "pdf", table } });
     await client.callTool({ name: "export", arguments: { project_id: "p1", format: "pdf", table, blueprint_id: "bp1", include_plan: true } });
     await client.callTool({ name: "export", arguments: { project_id: "p1", format: "xlsx", table, blueprint_id: "bp1", include_plan: false } });
-    await client.callTool({ name: "export", arguments: { project_id: "p1", format: "csv_cf", table, include_plan: true } });
     expect(calls.map((c) => { const b = c.body as Record<string, unknown>; return [b.format, b.include_plan, b.blueprint_id]; })).toEqual([
-      ["pdf", undefined, undefined], ["pdf", true, "bp1"], ["xlsx", false, "bp1"], ["csv_cf", true, undefined],
+      ["pdf", undefined, undefined], ["pdf", true, "bp1"], ["xlsx", false, "bp1"],
     ]);
+  });
+
+  // No Contractor Foreman CSV over MCP; a plain csv of the table instead.
+  it("offers xlsx, pdf, png and a plain csv, and never mentions the Contractor Foreman CSV", async () => {
+    const client = await connect({ queryTools: true });
+    const tool = (await client.listTools()).tools.find((t) => t.name === "export")!;
+    const format = (tool.inputSchema.properties as Record<string, { enum?: string[] }>).format!;
+    expect(format.enum).toEqual(["xlsx", "pdf", "png", "csv"]);
+    expect(JSON.stringify(tool)).not.toMatch(/csv_cf|Contractor Foreman/i);
+  });
+
+  it("answers a stale csv_cf call with a clear error and calls nothing", async () => {
+    const calls = stubApi({ "POST /v1/projects/p1/export": { body: OK } });
+    const client = await connect({ queryTools: true });
+    const table = { columns: [{ key: "a", label: "A" }], rows: [{ id: "r1", cells: { a: 1 } }] };
+    const result = await client.callTool({ name: "export", arguments: { project_id: "p1", format: "csv_cf", table } });
+    expect(result.isError).toBe(true);
+    expect(errorText(result)).toMatch(/no longer offered; `csv` \(the table as is\) and xlsx are/);
+    expect(calls).toHaveLength(0);
+  });
+
+  const TABLE_RESULT = {
+    project_id: "p1", project_name: "Tower", source: "count", language: "en",
+    blueprints: [{ blueprint_id: "bp1", name: "Ground Floor" }],
+    columns: [{ key: "type", label: "Type" }, { key: "count", label: "Count", type: "number" }, { key: "note", label: "Note" }],
+    rows: [
+      { index: 0, kind: "item", cells: { type: "Door, single", count: 2, note: 'say "hi"' }, element_ids: { bp1: ["a"] }, element_count: 2, element_ids_truncated: false },
+      { index: 1, kind: "item", cells: { type: "Window", count: 3.5, note: "line 1\nline 2" }, element_ids: {}, element_count: 3, element_ids_truncated: false },
+      { index: 2, kind: "item", cells: { type: "Stair", count: null, note: null }, element_ids: {}, element_count: 0, element_ids_truncated: false },
+      { index: 3, kind: "note", cells: { type: "Shown as a row already" }, element_ids: {}, element_count: 0, element_ids_truncated: false },
+    ],
+    notes: ["Shown as a row already", "Sheet 2 not read yet"],
+    problems: [],
+  };
+
+  it("returns a selection as csv text built from Kamai's own table, with no link and no export call", async () => {
+    const calls = stubApi({ "POST /v1/projects/p1/query/table": { body: TABLE_RESULT }, "POST /v1/projects/p1/export": { body: OK } });
+    const client = await connect({ queryTools: true });
+    const result = await client.callTool({
+      name: "export",
+      arguments: { project_id: "p1", format: "csv", selection: "q1.abc", name: "Doors / windows", language: "en" },
+    });
+    expect(result.isError).toBeFalsy();
+    const csv =
+      "Type,Count,Note\r\n" +
+      '"Door, single",2,"say ""hi"""\r\n' +
+      'Window,3.5,"line 1\nline 2"\r\n' +
+      "Stair,,\r\n" +
+      "Shown as a row already,,\r\n" +
+      "Sheet 2 not read yet,,\r\n";
+    expect((result.content as Array<{ text: string }>)[0]!.text).toBe(csv);
+    expect(structured(result)).toEqual({
+      format: "csv", csv, file_name: "Doors windows.csv", rows: 5, columns: 3, bytes: Buffer.byteLength(csv),
+      project_id: "p1", project_name: "Tower",
+    });
+    expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(["POST /v1/projects/p1/query/table"]);
+    expect(calls[0]!.body).toEqual({ selection: "q1.abc", language: "en" });
+  });
+
+  it("returns a given table as csv as it is", async () => {
+    const calls = stubApi({});
+    const client = await connect({ queryTools: true });
+    const table = { columns: [{ key: "a", label: "A" }, { key: "b", label: "B" }], rows: [{ id: "r1", cells: { a: "x", b: 1 } }] };
+    const result = await client.callTool({ name: "export", arguments: { project_id: "p1", format: "csv", table } });
+    expect(structured(result)).toMatchObject({ format: "csv", csv: "A,B\r\nx,1\r\n", rows: 1, columns: 2, file_name: "table.csv" });
+    expect(calls).toHaveLength(0);
+  });
+
+  // Line breaks and quotes double when escaped, and both copies are escaped on the wire.
+  it("counts both JSON-escaped copies of the csv against the result budget", () => {
+    const breaks = `"${"\n".repeat(40_000)}"\r\n`;
+    expect(breaks.length + JSON.stringify(breaks).length).toBeLessThan(RESULT_BUDGET - 2_000);
+    expect(csvFits(breaks)).toBe(false);
+    expect(csvFits(`${"a".repeat(60_000)}\r\n`)).toBe(true);
+  });
+
+  it("refuses a csv too large for a result, and says to use xlsx; never a silent cut", async () => {
+    const rows = Array.from({ length: 4000 }, (_, i) => ({
+      index: i, kind: "item", cells: { type: `Door type number ${i} with a long description`, count: i, note: "x".repeat(20) },
+      element_ids: {}, element_count: 1, element_ids_truncated: false,
+    }));
+    stubApi({ "POST /v1/projects/p1/query/table": { body: { ...TABLE_RESULT, rows, notes: [] } } });
+    const client = await connect({ queryTools: true });
+    const result = await client.callTool({ name: "export", arguments: { project_id: "p1", format: "csv", selection: "q1.abc" } });
+    expect(result.isError).toBe(true);
+    expect(errorText(result)).toMatch(/too large to return as CSV text \(4000 rows, \d+ bytes\); it can be exported as xlsx instead/);
+  });
+
+  // query_table puts the reason a selection matched nothing in problems, not notes (the API layer's query rule).
+  it("refuses a selection with no item rows and says why, never a header-only csv", async () => {
+    const rows = [{ index: 0, kind: "note", cells: { type: "Sheet 2 not read yet" }, element_ids: {}, element_count: 0, element_ids_truncated: false }];
+    const reason = "No elements match this selection on these sheets.";
+    stubApi({ "POST /v1/projects/p1/query/table": { body: { ...TABLE_RESULT, rows, notes: [], problems: [{ row: 0, reason }] } } });
+    const client = await connect({ queryTools: true });
+    const result = await client.callTool({ name: "export", arguments: { project_id: "p1", format: "csv", selection: "q1.abc" } });
+    expect(result.isError).toBe(true);
+    expect(errorText(result)).toContain(`This selection has no rows to put in a CSV: ${reason}`);
+  });
+
+  // A table with item rows and problems would read as complete.
+  it("refuses a selection whose table reports problems next to its rows, and says which", async () => {
+    const reason = "Row 2 matches nothing now.";
+    stubApi({ "POST /v1/projects/p1/query/table": { body: { ...TABLE_RESULT, problems: [{ row: 2, reason }] } } });
+    const client = await connect({ queryTools: true });
+    const result = await client.callTool({ name: "export", arguments: { project_id: "p1", format: "csv", selection: "q1.abc" } });
+    expect(result.isError).toBe(true);
+    expect(errorText(result)).toContain(`Kamai could not build every row of this table, so it is not returned as CSV: ${reason}`);
+  });
+
+  it("takes a selection or a table for csv, and has no plan", async () => {
+    const calls = stubApi({});
+    const client = await connect({ queryTools: true });
+    const table = { columns: [{ key: "a", label: "A" }], rows: [{ id: "r1", cells: { a: 1 } }] };
+    expect(errorText(await client.callTool({ name: "export", arguments: { project_id: "p1", format: "csv", saved_table_id: "s1" } })))
+      .toMatch(/a saved table exports as xlsx or pdf/);
+    expect(errorText(await client.callTool({ name: "export", arguments: { project_id: "p1", format: "csv", table, include_plan: true } })))
+      .toMatch(/A csv has no plan/);
+    expect(calls).toHaveLength(0);
   });
 
   it("takes several sheets for a table with no drawing, and finds the project from them", async () => {
@@ -161,7 +281,9 @@ describe("export", () => {
 
   it("says files are made here, never in a code sandbox, and leads with selection", async () => {
     const tool = (await (await connect({ queryTools: true })).listTools()).tools.find((t) => t.name === "export")!;
-    expect(tool.description).toMatch(/never build a spreadsheet, PDF or CSV yourself in a code sandbox/);
+    expect(tool.description).toMatch(/never build a spreadsheet or PDF yourself in a code sandbox/);
+    // A csv is the table itself as text: the model may sort or reshape it as it needs.
+    expect(tool.description).toMatch(/`csv` takes a `selection` or a `table` and returns the table as CSV text/);
     expect(tool.description!.indexOf("`selection`")).toBeLessThan(tool.description!.indexOf("`table`"));
   });
 
@@ -275,6 +397,67 @@ describe("export", () => {
     const result = await client.callTool({ name: "export", arguments: { project_id: "p9", format: "pdf", saved_table_id: "s1" } });
     expect(result.isError).toBe(true);
     expect(errorText(result)).toContain("nothing with that id");
+  });
+
+  // The export service's 422 reaches us from the API layer's MCP layer as this 400.
+  const LAYOUT_TIMEOUT = {
+    type: "https://kamai.io/problems/invalid_request",
+    title: "Invalid request",
+    status: 400,
+    code: "invalid_request",
+    detail: "The table is too large to lay out as a PDF in time; export it as xlsx, or export fewer rows",
+    reason: "table_layout_timeout",
+  };
+
+  it("tells the model a table too large to lay out as pdf should go out as xlsx, in our words only", async () => {
+    stubApi({ "POST /v1/projects/p1/export": { status: 400, body: { ...LAYOUT_TIMEOUT, detail: "API wording that may change" } } });
+    const client = await connect({ queryTools: true });
+    const result = await client.callTool({ name: "export", arguments: { project_id: "p1", format: "pdf", saved_table_id: "s1" } });
+    expect(result.isError).toBe(true);
+    expect(errorText(result)).toBe(
+      "This table is too large for Kamai to lay out as a PDF in time, so no file was made. A repeat of the same pdf fails the same way; the table can be exported as xlsx instead (format: xlsx).",
+    );
+  });
+
+  it("keeps the generic refusal for any other invalid export, and never passes the API layer's detail", async () => {
+    for (const body of [{ ...LAYOUT_TIMEOUT, reason: undefined }, { ...LAYOUT_TIMEOUT, reason: "something_else" }]) {
+      stubApi({ "POST /v1/projects/p1/export": { status: 400, body } });
+      const client = await connect({ queryTools: true });
+      const result = await client.callTool({ name: "export", arguments: { project_id: "p1", format: "pdf", saved_table_id: "s1" } });
+      expect(errorText(result), JSON.stringify(body)).toBe("That request was not valid.");
+    }
+  });
+
+  it("keys the xlsx sentence to the table export: the same reason on a plan export stays generic", async () => {
+    stubApi({ "POST /v1/projects/p1/blueprints/bp1/export": { status: 400, body: LAYOUT_TIMEOUT } });
+    const client = await connect({ queryTools: true });
+    const result = await client.callTool({ name: "export", arguments: { project_id: "p1", blueprint_id: "bp1" } });
+    expect(errorText(result)).toBe("That request was not valid.");
+  });
+
+  it("bounds a plan export under the SDK client's 60 s and says so when it runs out; a table export stays unbounded", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockImplementation(() => AbortSignal.abort(new DOMException("t", "TimeoutError")));
+    const signals: Array<AbortSignal | null | undefined> = [];
+    vi.stubGlobal("fetch", async (_input: URL | string, init?: RequestInit) => {
+      signals.push(init?.signal);
+      init?.signal?.throwIfAborted();
+      return new Response(JSON.stringify(OK), { status: 200, headers: { "content-type": "application/json" } });
+    });
+    const client = await connect({ queryTools: true });
+    for (const [name, args] of [
+      ["export", { project_id: "p1", blueprint_id: "bp1" }],
+      ["download_plan", { project_id: "p1", blueprint_id: "bp1" }],
+    ] as const) {
+      const result = await client.callTool({ name, arguments: args });
+      expect(result.isError, name).toBe(true);
+      expect(errorText(result), name).toBe("Kamai did not answer in time, so the request was stopped.");
+    }
+    expect(timeout.mock.calls).toEqual([[CLIP_TIMEOUT_MS], [CLIP_TIMEOUT_MS]]);
+    expect(CLIP_TIMEOUT_MS).toBe(55_000);
+
+    await client.callTool({ name: "export", arguments: { project_id: "p1", format: "xlsx", saved_table_id: "s1" } });
+    expect(signals.at(-1)).toBeUndefined();
+    timeout.mockRestore();
   });
 
   it("says when the API layer does not have the route yet", async () => {

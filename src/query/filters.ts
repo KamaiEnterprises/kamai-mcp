@@ -1,8 +1,11 @@
 import { z } from "zod";
 
+import { ApiError } from "../api.ts";
+
 import {
   BLUEPRINT_IDS_GUIDE,
   CATEGORY_GUIDE,
+  CATEGORY_GUIDE_INTEGRITY,
   CLASS_GUIDE,
   HANDING_GUIDE,
   IN_FOLDER_GUIDE,
@@ -11,7 +14,9 @@ import {
   RELATED_TO_GUIDE,
   SUB_CLASS_GUIDE,
   TAG_GUIDE,
+  WALL_GROUP_GUIDE,
   WHERE_GUIDE,
+  WHERE_GUIDE_INTEGRITY,
 } from "./descriptions.ts";
 import { vocabulary } from "./vocabulary.ts";
 
@@ -27,10 +32,40 @@ export const scopeShape = {
   blueprint_ids: z.array(z.string().min(1)).min(1).max(25).optional().describe(BLUEPRINT_IDS_GUIDE),
 };
 
-// The API layer decides which sheets a project-wide room or wall query reads;
-// kamai-mcp only asks for it. "auto" is always sent: explicit blueprint_ids, a discipline filter
-// or a non-room query come back unchanged with a reason.
+// The API layer decides which sheets a project-wide room, wall, door or window query reads (room-scope/5);
+// kamai-mcp only asks for it. "auto" is always sent: explicit blueprint_ids,
+// a discipline filter or a query of anything else come back unchanged with a reason.
 export const ROOM_SCOPE = "auto";
+// Opts door and window queries in (count and find only: /query/wall-surface-area forbids the field).
+export const ROOM_SCOPE_OPENINGS = true;
+// Opts room queries in to room-scope/6: sheets that redraw a counted level, and superseded
+// sheets, are left out. Implies the openings opt-in. Count and find only, as above.
+export const ROOM_SCOPE_REDRAWS = true;
+// Opts room queries in to room-scope/7: general sheets (cover, title, code, index, key
+// plans) are left out too. Count and find only, as above.
+export const ROOM_SCOPE_GENERAL = true;
+
+// The opt-ins an older API layer refuses (extra="forbid"), each with the log event its fallback writes.
+const OPT_INS: Record<string, string> = {
+  room_scope_redraws: "room_scope_redraws_fallback",
+  room_scope_general: "room_scope_general_fallback",
+};
+
+/** The opt-ins a refusal names: an API layer before room-scope/6 names both, one before /7 only general. Empty for any other refusal. */
+export function refusedOptIns(err: unknown): string[] {
+  if (!(err instanceof ApiError) || (err.status !== 400 && err.status !== 422)) return [];
+  return Object.keys(OPT_INS).filter((field) => (err.detail ?? "").includes(field));
+}
+
+export const optInFallbackEvent = (field: string): string => OPT_INS[field]!;
+
+/** A door or window answer under a rule older than room-scope/5: ask again without the opt-in (every sheet, as before). */
+export function openingsRuleTooOld(out: Record<string, unknown>): boolean {
+  const rs = out.room_scope as { rule_version?: unknown; family?: unknown; kind?: unknown } | null | undefined;
+  if (!rs || (rs.family == null && rs.kind !== "openings")) return false;
+  const m = /^room-scope\/(\d+)$/.exec(String(rs.rule_version ?? ""));
+  return !m || Number(m[1]) < 5;
+}
 
 /** The filter fields of a query tool, their enums taken from Kamai's vocabulary as it is now. */
 export const filterShape = (v = vocabulary()) => ({
@@ -45,7 +80,23 @@ export const filterShape = (v = vocabulary()) => ({
   where: z.union([z.record(z.string(), z.unknown()), z.string().max(8192)]).optional().describe(WHERE_GUIDE),
 });
 
-const FILTER_KEYS = Object.keys(filterShape()) as Array<keyof ReturnType<typeof filterShape>>;
+/** filterShape as KAMAI_INTEGRITY_TOOLS advertises it: the integrity category guide, and the
+ * wall_group filter (with the `where` guide that names it). Off, filterShape exactly. */
+export const filterShapeFor = (integrityTools: boolean, v = vocabulary()) => {
+  const shape = filterShape(v);
+  if (!integrityTools) return shape;
+  const { where: _where, ...rest } = shape;
+  return {
+    ...rest,
+    category: z.enum(v.categories).optional().describe(CATEGORY_GUIDE_INTEGRITY),
+    wall_group: z.array(z.string().min(1).max(200)).min(1).max(26).optional().describe(WALL_GROUP_GUIDE),
+    where: z.union([z.record(z.string(), z.unknown()), z.string().max(8192)]).optional().describe(WHERE_GUIDE_INTEGRITY),
+  };
+};
+
+// Every key a body may carry. wall_group only ever arrives with the flag on: the flag-off
+// input is strict and has no such key.
+const FILTER_KEYS = Object.keys(filterShapeFor(true)) as Array<keyof ReturnType<typeof filterShapeFor>>;
 
 const COMBINATOR: Record<string, string> = { any: "any", anyof: "any", or: "any", all: "all", allof: "all", and: "all" };
 const FIELD_ALIAS: Record<string, string> = { id: "ref" };

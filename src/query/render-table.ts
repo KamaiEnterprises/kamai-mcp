@@ -1,4 +1,4 @@
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 
 import { api, resolveProject } from "../api.ts";
@@ -110,16 +110,16 @@ function mergeIds(a: IdMap, b: IdMap): IdMap {
 function checkAuthored(args: RenderArgs): void {
   const authored = args.columns !== undefined || args.rows !== undefined;
   if (args.from_result && authored) {
-    throw new BadArgument("Pass from_result, or columns and rows, not both.");
+    throw new BadArgument("This takes from_result, or columns and rows, not both.");
   }
   if (!args.from_result && !authored) {
-    throw new BadArgument("Pass from_result (the selection of a count, find or wall-surface result), or columns and rows.");
+    throw new BadArgument("This needs from_result (the selection of a count, find or wall-surface result), or columns and rows.");
   }
   if (args.selections && !args.rows) {
-    throw new BadArgument("selections goes with rows; with from_result, leave it out.");
+    throw new BadArgument("selections goes with rows, never with from_result.");
   }
   if (!args.from_result && (!args.columns || !args.rows)) {
-    throw new BadArgument("columns and rows go together: pass both.");
+    throw new BadArgument("columns and rows go together: one needs the other.");
   }
   if (!args.columns || !args.rows) return;
   const keys = new Set<string>();
@@ -136,7 +136,7 @@ function checkAuthored(args: RenderArgs): void {
       throw new BadArgument(
         selections
           ? `Row ${i}: from.s is ${row.from.s}, but selections holds ${selections}.`
-          : `Row ${i} has from, so pass the selections it points into.`,
+          : `Row ${i} has from, so it needs the selections it points into.`,
       );
     }
   });
@@ -297,7 +297,7 @@ function registerTableHelpers(server: McpServer, ctx: ToolContext): void {
         const bySelections = args.selections !== undefined || args.from !== undefined;
         if (byTable === bySelections || (byTable && (args.table === undefined || args.row_key === undefined))
           || (bySelections && (!args.selections || !args.from))) {
-          throw new BadArgument("Pass table and row_key, or selections and from.");
+          throw new BadArgument("This needs table and row_key, or selections and from.");
         }
         if (args.from && args.selections && args.from.s >= args.selections.length) {
           throw new BadArgument(`from.s is ${args.from.s}, but selections holds ${args.selections.length}.`);
@@ -359,7 +359,7 @@ function registerTableHelpers(server: McpServer, ctx: ToolContext): void {
         // `missing`, which means the element is not on the blueprint.
         const features = page.features as Array<{ id?: string | null }>;
         const before = features.map((f) => f.id);
-        const dropped = fitResult(page, features, (n) => `${n} outline(s) omitted for size; ask again for them.`);
+        const dropped = fitResult(page, features, (n) => `${n} outline(s) omitted for size; a further call for those ids returns them.`);
         if (dropped) page.omitted = before.slice(features.length).filter((id): id is string => !!id);
         return text(page);
       } catch (err) {

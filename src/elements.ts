@@ -32,11 +32,11 @@ const ELEMENT_BUDGET = RESULT_BUDGET - ENVELOPE_RESERVE;
 export class BadArgument extends Error {}
 
 export const elementSchema = z.object({
-  i: z.number().describe("The element's index on the sheet. Stable within one blueprint."),
+  i: z.number().describe("The element's position in this list of the sheet. It shifts when elements are added or removed: refer to an element by `id`."),
   id: z
     .string()
     .nullish()
-    .describe("Blueprint-local id. Pass this to update_elements, move_elements, or create_folder. Do not show it to the user unless they ask."),
+    .describe("Blueprint-local id, for update_elements and move_elements. Do not show it to the user unless they ask."),
   cls: z
     .string()
     .describe("Class from Kamai's taxonomy: room, wall, door, window, opening, a fixture type, or Unclassified."),
@@ -48,23 +48,23 @@ export const elementSchema = z.object({
   area: z
     .number()
     .nullable()
-    .describe("Measured area in `units.area`. Null for a line or a point, and null for everything when `needs_scale` is true."),
+    .describe("Measured area in `units.area`; null for a line or a point."),
   len: z
     .number()
     .nullable()
-    .describe("Measured length in `units.length`. Null for an area or a point, and null for everything when `needs_scale` is true."),
+    .describe("Measured length in `units.length`; null for an area or a point."),
   rings: z
     .array(z.array(z.number()))
     .nullish()
-    .describe("Closed polygon outlines, each a flat [x0,y0,x1,y1,...] run of drawing-space integers. Absent when include_geometry is false."),
+    .describe("Closed polygon outlines. Absent when include_geometry is false."),
   lines: z
     .array(z.array(z.number()))
     .nullish()
-    .describe("Open paths, same flat [x0,y0,...] form as rings. Absent when include_geometry is false."),
+    .describe("Open paths. Absent when include_geometry is false."),
   pts: z
     .array(z.number())
     .nullish()
-    .describe("Point positions, flat [x0,y0,...]. Absent when include_geometry is false."),
+    .describe("Point positions. Absent when include_geometry is false."),
 });
 
 export const listElementsOutput = z.object({
@@ -75,27 +75,31 @@ export const listElementsOutput = z.object({
   state: geometryPageSchema.shape.state,
   grid: z
     .number()
-    .describe("Width of the drawing space every coordinate is expressed in. The page spans 0..grid horizontally; y uses the same scale and runs past grid on a portrait sheet."),
+    .describe("The page spans 0..grid horizontally; y uses the same scale and runs past grid on a portrait sheet."),
   units: geometryPageSchema.shape.units,
   scale_label: z.string().nullable(),
   needs_scale: z
     .boolean()
-    .describe("True when the blueprint has no scale, in which case every area and len is null. Do not derive measurements from the coordinates instead."),
+    .describe("True when the blueprint has no scale: every area and len is null."),
   scale_unconfirmed: z
     .boolean()
     .describe("True when a scale exists but nobody has confirmed it, so the measurements are provisional."),
+  scale_assumed: z
+    .boolean()
+    .nullish()
+    .describe("True when the scale was never read from the drawing and Kamai assumed it: the measurements rest on that guess."),
   elements: z.array(elementSchema),
   returned: z
     .number()
-    .describe("Elements in this response. Never assume it is the whole blueprint — check `truncated`. It can be smaller than `limit` even mid-blueprint, because a page of outlines is also held to a size budget."),
+    .describe("Elements in this response; check `truncated` before taking it as the whole blueprint."),
   total: z
     .number()
-    .describe("Rows in the blueprint's source collection. Higher than the number of elements you can ever receive: the folder rows of the drawing's hierarchy are counted here but carry no shape and are never returned."),
+    .describe("Rows on the blueprint, folder rows included, so more than you can receive: folders are never returned."),
   truncated: z.boolean().describe("True when this response is not the whole answer, whether or not `next_cursor` can reach the rest."),
   next_cursor: z
     .string()
     .nullable()
-    .describe("Pass back as `cursor` for the next page, together with the identical cls, folder and name. A filtered cursor is an offset into that one filter's matches and is refused if the filter changes. Null when there is no reachable next page."),
+    .describe("Pass back as `cursor` for the next page, with the same cls, folder and name. Null when there is no reachable next page."),
   filtered: z.boolean(),
   matched: z
     .number()
@@ -115,8 +119,27 @@ export const listElementsOutput = z.object({
     .describe("Caveats about this exact response — truncation, an unread tail, a missing scale. Read them before describing the blueprint to the user."),
 });
 
-export type Element = z.infer<typeof elementSchema>;
-export type ListElementsPage = z.infer<typeof listElementsOutput>;
+// Data-integrity phase 1. The API layer marks the rows it derives from another element; the
+// two fields are declared only with KAMAI_INTEGRITY_TOOLS on, so with it off list_elements
+// advertises what it always did. The rows carry them either way when the API sends them:
+// a model that cannot read the mark is still refused by the edit, but should not have to be.
+const readOnlyFields = {
+  read_only: z
+    .boolean()
+    .optional()
+    .describe("True on a row Kamai derives from another element: a wall-surface piece follows its door or window, a split wall surface follows the doors and windows on it. No tool edits it; edit its source instead. Absent on every other row."),
+  source_id: z
+    .string()
+    .optional()
+    .describe("On a read_only piece: the id of the door or window it follows. Pass that id to edit it."),
+};
+
+export const elementIntegritySchema = elementSchema.extend(readOnlyFields);
+
+export type Element = z.infer<typeof elementSchema> & { read_only?: boolean; source_id?: string };
+export const listElementsOutputIntegrity = listElementsOutput.extend({ elements: z.array(elementIntegritySchema) });
+
+export type ListElementsPage = Omit<z.infer<typeof listElementsOutput>, "elements"> & { elements: Element[] };
 
 export type ListElementsArgs = {
   cls?: string;
@@ -131,7 +154,11 @@ export type GeometryFilter = { cls?: string; folder?: string; name?: string };
 
 export type FetchGeometry = (limit: number, cursor?: string, filter?: GeometryFilter) => Promise<GeometryPage>;
 
-function toElement(feature: GeometryFeature, includeGeometry: boolean): Element {
+/** A geometry row as the API layer sends it from data-integrity phase 1 on. The mirror in
+ * api.ts leaves these two out so view_blueprint's widget output stays what it was. */
+type SourcedFeature = GeometryFeature & { read_only?: boolean | null; source_id?: string | null };
+
+function toElement(feature: SourcedFeature, includeGeometry: boolean, integrity: boolean): Element {
   const row: Element = {
     i: feature.i,
     cls: feature.cls,
@@ -141,6 +168,10 @@ function toElement(feature: GeometryFeature, includeGeometry: boolean): Element 
     len: feature.len ?? null,
   };
   if (feature.id) row.id = feature.id;
+  // KAMAI_INTEGRITY_TOOLS on, and only on the rows the API marks: an unconverted sheet's rows
+  // keep exactly their keys. Off, every row is develop's.
+  if (integrity && feature.read_only === true) row.read_only = true;
+  if (integrity && feature.source_id) row.source_id = feature.source_id;
   // Omitted, not nulled, when geometry was declined: three null keys per row is pure
   // payload, and `geometry_included` already says why they are gone.
   if (includeGeometry) {
@@ -200,6 +231,7 @@ function filterQuery(args: ListElementsArgs): GeometryFilter | undefined {
 export async function buildElementsPage(
   fetchPage: FetchGeometry,
   args: ListElementsArgs,
+  integrity = false,
 ): Promise<ListElementsPage> {
   const geometryIncluded = args.include_geometry ?? true;
   const requested = Math.min(args.limit ?? DEFAULT_LIMIT, MAX_LIMIT);
@@ -214,7 +246,7 @@ export async function buildElementsPage(
   if (filtered && head.state === "ready" && typeof head.matched !== "number") {
     throw new Error("geometry route did not apply the cls/folder/name filter");
   }
-  let elements = head.features.map((f) => toElement(f, geometryIncluded));
+  let elements = head.features.map((f) => toElement(f, geometryIncluded, integrity));
   let truncated = head.truncated;
   let nextCursor = head.next_cursor ?? null;
   let budgetDropped = 0;
@@ -230,7 +262,7 @@ export async function buildElementsPage(
       // by guesswork is how a caller silently loses rows. Ask for the smaller page and
       // let the route mint its own.
       head = await fetchPage(fit, args.cursor, filter);
-      elements = head.features.map((f) => toElement(f, geometryIncluded));
+      elements = head.features.map((f) => toElement(f, geometryIncluded, integrity));
     }
     truncated = true;
     nextCursor = resume ?? head.next_cursor ?? null;
@@ -240,26 +272,26 @@ export async function buildElementsPage(
   if (head.state === "failed") {
     notes.push("This blueprint failed to process, so Kamai holds no elements for it.");
   } else if (head.state === "processing") {
-    notes.push("This blueprint is still being processed, so it has no elements yet. Try again shortly.");
+    notes.push("This blueprint is still being processed, so it has no elements yet. A repeat of the call shortly may return them.");
   }
 
   if (head.needs_scale) {
     notes.push(
-      "This blueprint has no scale set, so every area and len is null. Tell the user the " +
-        "measurements are unavailable until a scale is set — do not estimate them from the " +
-        "coordinates, which are drawing space, not metres.",
+      "This blueprint has no scale set, so every area and len is null: the measurements are " +
+        "unavailable until a scale is set. The coordinates are drawing space, not metres, so they " +
+        "give no measurement either.",
     );
   } else if (head.scale_unconfirmed) {
     notes.push(
       "The scale on this blueprint has not been confirmed, so every area and length is " +
-        "provisional. Say so when you quote one.",
+        "provisional, and so is any figure quoted from them.",
     );
   }
 
   if (!geometryIncluded) {
     notes.push(
-      "Geometry was not requested, so rings, lines and pts are absent. Call list_elements " +
-        "again with include_geometry true to get the shapes themselves.",
+      "Geometry was not requested, so rings, lines and pts are absent. list_elements with " +
+        "include_geometry true returns the shapes themselves.",
     );
   }
 
@@ -267,7 +299,7 @@ export async function buildElementsPage(
     notes.push(
       `limit was reduced from ${requested} to ${GEOMETRY_PAGE_MAX} because geometry was ` +
         "included; a larger page of outlines does not survive the host's result-size limit. " +
-        "Page through with the cursor, or set include_geometry false for a longer list.",
+        "The cursor pages through the rest, and include_geometry false allows a longer list.",
     );
   }
 
@@ -276,26 +308,25 @@ export async function buildElementsPage(
       `${budgetDropped} element(s) this page had room for were left out of it to keep the ` +
         `response under ~${RESULT_BUDGET} characters, which is the point past which a host ` +
         `stops delivering a tool result to the model. Outlines are what make a row big: ` +
-        `follow the cursor for the rest, or call again with include_geometry false.`,
+        `the cursor reaches the rest, and a call with include_geometry false leaves the outlines out.`,
     );
   }
 
   if (geometryIncluded && elements.length === 1 && rowCost(elements[0]!) > ELEMENT_BUDGET) {
     notes.push(
       "This single element's outline is on its own larger than the result-size budget, so " +
-        "this response may not reach the model at all. Call list_elements again with " +
-        "include_geometry false to get its class, name and measurements without the shape.",
+        "this response may not reach the model at all. list_elements with include_geometry " +
+        "false returns its class, name and measurements without the shape.",
     );
   }
 
   if (truncated) {
     notes.push(
       nextCursor
-        ? `This is a partial list: ${elements.length} element(s) here, and this is not the whole ` +
-            `blueprint. Call list_elements again with cursor "${nextCursor}" and the same ` +
-            `arguments before you describe what the blueprint contains.`
-        : "This is a partial list and there is no cursor that reaches the rest. Do not present " +
-            "it as everything on the blueprint.",
+        ? `This is a partial list: ${elements.length} element(s) here, not the whole blueprint. ` +
+            `The rest comes from list_elements with cursor "${nextCursor}" and the same arguments.`
+        : "This is a partial list and no cursor reaches the rest, so this is not everything on " +
+            "the blueprint.",
     );
   }
 
@@ -310,6 +341,7 @@ export async function buildElementsPage(
     scale_label: head.scale_label ?? null,
     needs_scale: head.needs_scale,
     scale_unconfirmed: head.scale_unconfirmed,
+    ...(head.scale_assumed != null ? { scale_assumed: head.scale_assumed } : {}),
     elements,
     returned: elements.length,
     total: head.total,

@@ -87,6 +87,8 @@ export interface BlueprintData {
   features?: GeometryFeature[];
   total?: number;
   truncated?: boolean;
+  // _meta["kamai/widget"]: where the overlay continues; the panel loads the rest with it.
+  next_cursor?: string | null;
   scale_label?: string | null;
   needs_scale?: boolean;
   scale_unconfirmed?: boolean;

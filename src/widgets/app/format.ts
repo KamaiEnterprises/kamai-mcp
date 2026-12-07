@@ -1,3 +1,4 @@
+import { quoted } from "../../quote";
 import type { BlueprintSummary, JobSummary, ProjectDetail, Rgba, TakeoffData } from "./types";
 
 export const TERMINAL_BAD = ["FAILED", "CANCELLED", "ABANDONED"] as const;
@@ -81,9 +82,10 @@ export function downloadPrompt(name: string, ids: string[], classes: string[]): 
     classes.length ? `highlight: ${JSON.stringify(classes)}` : "",
     ids.length ? `element_ids: ${JSON.stringify(ids)}` : "",
   ].filter(Boolean).join(", ");
+  const plan = quoted(name, "the blueprint");
   return what
-    ? `Download the marked-up plan PDF of "${name}" with only these highlighted (${what}).`
-    : `Download the marked-up plan PDF of "${name}" with every element highlighted.`;
+    ? `Download the marked-up plan PDF of ${plan} with only these highlighted (${what}).`
+    : `Download the marked-up plan PDF of ${plan} with every element highlighted.`;
 }
 
 // The outcome names the result's place in Kamai and its ids as plain data: Microsoft 365 Copilot refuses a tool

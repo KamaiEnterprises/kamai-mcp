@@ -1,0 +1,128 @@
+{
+  "project_id": "projGeneralScope",
+  "project_name": "General scope",
+  "blueprints": [
+    {
+      "blueprint_id": "bpGS_a1",
+      "name": "LEVEL 1 FLOOR PLAN",
+      "units": "metric",
+      "has_scale": true
+    },
+    {
+      "blueprint_id": "bpGS_t1",
+      "name": "TITLE SHEET",
+      "units": "metric",
+      "has_scale": true
+    }
+  ],
+  "group_by": [],
+  "groups": [
+    {
+      "count": 7,
+      "area": "112.00 m²",
+      "perimeter": "112.00 m",
+      "element_count": 7,
+      "element_ids": {
+        "bpGS_a1": [
+          "a1r0",
+          "a1r1",
+          "a1r2"
+        ],
+        "bpGS_t1": [
+          "t1r0",
+          "t1r1",
+          "t1r2",
+          "t1r3"
+        ]
+      },
+      "element_ids_truncated": false
+    }
+  ],
+  "groups_total": 1,
+  "groups_truncated": false,
+  "total": {
+    "count": 7,
+    "area": "112.00 m²",
+    "count_is_partial": false,
+    "area_is_partial": false
+  },
+  "excluded": [],
+  "excluded_counts": {},
+  "total_is_partial": false,
+  "notes": [
+    "Rooms are counted without the electrical sheets, as they usually redraw the architect's rooms. To include them, ask for every sheet or name those sheets.",
+    "The general sheets were kept in: they draw their own rooms.",
+    "Plans that draw a level again where its general floor plan is already counted (demolition, finish, signage, furniture, life-safety, power or enlarged plans) were left out: LEVEL 1 FINISH PLAN."
+  ],
+  "selection": "q1.eNolissNgCAQRHuZMxevNGABVkDISuKHJQtoDKF3V7nMm3mZhhW2wbtCgeWBhTCfGd1g1-G5xgKDpD0JbzNFEncsnhOplgA7KXhABrKeXS38He5fXZr9BSQaIEg",
+  "room_scope": {
+    "rule_version": "room-scope/7",
+    "narrowed": true,
+    "reason": null,
+    "kind": "rooms",
+    "blueprint_ids": [
+      "bpGS_a1",
+      "bpGS_t1"
+    ],
+    "left_out": [
+      "E"
+    ],
+    "kept_other": [
+      "G"
+    ],
+    "unclassified": [],
+    "pending": [],
+    "level": null,
+    "notes": [
+      {
+        "key": "architect_mixed",
+        "params": {
+          "left_out": [
+            "E"
+          ]
+        },
+        "text": {
+          "en": "Rooms are counted without the electrical sheets, as they usually redraw the architect's rooms. To include them, ask for every sheet or name those sheets.",
+          "he": "החדרים נספרו ללא גיליונות חשמל, כי בדרך כלל הם משרטטים שוב את חדרי האדריכלות. כדי לכלול אותם בקשו את כל הגיליונות או ציינו אותם בשמם.",
+          "fr": "Les pièces sont comptées sans les plans électricité, car ils redessinent en général les pièces de l'architecte. Pour les inclure, demandez toutes les feuilles ou nommez ces plans."
+        }
+      },
+      {
+        "key": "kept_other",
+        "params": {
+          "kept_other": [
+            "G"
+          ]
+        },
+        "text": {
+          "en": "The general sheets were kept in: they draw their own rooms.",
+          "he": "גיליונות כללי נכללו: הם משרטטים חדרים משלהם.",
+          "fr": "Les plans général ont été conservés : ils dessinent leurs propres pièces."
+        }
+      },
+      {
+        "key": "redraw_plan",
+        "params": {
+          "redraw_plan": [
+            "bpGS_f1"
+          ]
+        },
+        "text": {
+          "en": "Plans that draw a level again where its general floor plan is already counted (demolition, finish, signage, furniture, life-safety, power or enlarged plans) were left out: LEVEL 1 FINISH PLAN.",
+          "he": "תוכניות שמשרטטות שוב קומה שתוכנית הקומה הכללית שלה כבר נספרה (הריסה, גמר, שילוט, ריהוט, בטיחות, חשמל או תוכניות מוגדלות) לא נכללו: LEVEL 1 FINISH PLAN.",
+          "fr": "Les plans qui redessinent un niveau dont le plan d'étage général est déjà compté (démolition, finitions, signalétique, mobilier, sécurité incendie, électricité ou plans agrandis) ont été écartés : LEVEL 1 FINISH PLAN."
+        }
+      }
+    ],
+    "left_out_sheets": {
+      "finish_redraw": [
+        "bpGS_f1"
+      ]
+    },
+    "rules": [
+      "discipline",
+      "redraws"
+    ],
+    "general_skip": "error"
+  }
+}

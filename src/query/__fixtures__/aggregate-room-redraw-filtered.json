@@ -1,0 +1,99 @@
+{
+  "project_id": "projRedrawScope",
+  "project_name": "Redraw scope",
+  "blueprints": [
+    {
+      "blueprint_id": "bpRD_p1",
+      "name": "LEVEL 1 FLOOR PLAN",
+      "units": "metric",
+      "has_scale": true
+    },
+    {
+      "blueprint_id": "bpRD_f1",
+      "name": "LEVEL 1 FINISH PLAN",
+      "units": "metric",
+      "has_scale": true
+    },
+    {
+      "blueprint_id": "bpRD_p2",
+      "name": "LEVEL 2 FLOOR PLAN",
+      "units": "metric",
+      "has_scale": true
+    }
+  ],
+  "group_by": [],
+  "groups": [
+    {
+      "count": 8,
+      "area": "128.00 m²",
+      "perimeter": "128.00 m",
+      "element_count": 8,
+      "element_ids": {
+        "bpRD_f1": [
+          "f1r0",
+          "f1r1",
+          "f1r2"
+        ],
+        "bpRD_p1": [
+          "p1r0",
+          "p1r1",
+          "p1r2"
+        ],
+        "bpRD_p2": [
+          "p2r0",
+          "p2r1"
+        ]
+      },
+      "element_ids_truncated": false
+    }
+  ],
+  "groups_total": 1,
+  "groups_truncated": false,
+  "total": {
+    "count": 8,
+    "area": "128.00 m²",
+    "count_is_partial": false,
+    "area_is_partial": false
+  },
+  "excluded": [],
+  "excluded_counts": {},
+  "total_is_partial": false,
+  "notes": [
+    "Rooms are counted on the architectural sheets only; the electrical sheets were left out, as they usually redraw the same rooms. To include them, ask for every sheet or name those sheets."
+  ],
+  "selection": "q1.eNoli0EOQEAUQ-_StY3tHIMDyM8Ygsx08g0i4u4-Nm3z2l4Y4C54KWGknnBQMq6okCSGzjMVmdJqvDGOu8Ji2XNLxTbZclbOTehVjtYzB6NKuNpMf3vPshW-zfGh3fR-AJknJiU",
+  "room_scope": {
+    "rule_version": "room-scope/6",
+    "narrowed": true,
+    "reason": null,
+    "kind": "rooms",
+    "blueprint_ids": [
+      "bpRD_p1",
+      "bpRD_f1",
+      "bpRD_p2"
+    ],
+    "left_out": [
+      "E"
+    ],
+    "kept_other": [],
+    "unclassified": [],
+    "pending": [],
+    "level": null,
+    "notes": [
+      {
+        "key": "architect_only",
+        "params": {
+          "left_out": [
+            "E"
+          ]
+        },
+        "text": {
+          "en": "Rooms are counted on the architectural sheets only; the electrical sheets were left out, as they usually redraw the same rooms. To include them, ask for every sheet or name those sheets.",
+          "he": "החדרים נספרו בגיליונות האדריכלות בלבד; גיליונות חשמל לא נכללו, כי בדרך כלל הם משרטטים את אותם חדרים שוב. כדי לכלול אותם בקשו את כל הגיליונות או ציינו אותם בשמם.",
+          "fr": "Les pièces sont comptées sur les plans d'architecture seulement ; les plans électricité ont été écartés, car ils redessinent en général les mêmes pièces. Pour les inclure, demandez toutes les feuilles ou nommez ces plans."
+        }
+      }
+    ],
+    "redraw_skip": "filtered_query"
+  }
+}

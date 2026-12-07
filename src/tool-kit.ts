@@ -29,14 +29,15 @@ export const text = (value: unknown) => {
 
 // The note carries the ready markdown link: claude.ai turns a resource_link into «Resource links
 // are not currently supported», after which the model dropped the link from its reply.
+// Worded as data, never as an instruction to the model.
 export const handOver = (fileName: string, url: string, expiresIn?: number) =>
-  "Put this link in your reply exactly as written: " +
+  "Download link for the user, as a ready markdown link: " +
   `[${fileName.replace(/[[\]]/g, "")}](${url})` +
-  (expiresIn != null ? ` (it expires in ${Math.max(1, Math.round(expiresIn / 60))} min; they can ask for a fresh one)` : "") +
-  ". It is for the user's browser: a chat's code sandbox cannot reach it, so do not download or open it yourself.";
+  (expiresIn != null ? ` (it expires in ${Math.max(1, Math.round(expiresIn / 60))} min; a fresh one can be requested)` : "") +
+  ". It opens in the user's browser only: a chat's code sandbox cannot reach it.";
 
 // A signed file link. The model reads the result right before it acts, so the hand-over
-// rule rides in the result too: on claude.ai the model fetched the link in its sandbox,
+// facts ride in the result too: on claude.ai the model fetched the link in its sandbox,
 // got refused and told the user the link was blocked.
 export const fileLink = (
   value: { url: string; file_name: string; expires_in?: number | null } & Record<string, unknown>,

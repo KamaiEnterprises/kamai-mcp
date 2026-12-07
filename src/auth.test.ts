@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { requireBearer } from "./auth.ts";
+import { principalOf, requireBearer } from "./auth.ts";
 import { MCP_PATH, PUBLIC_URL } from "./config.ts";
 
 // The transport answers on two paths, so this server exposes two resources and serves a metadata
@@ -33,5 +33,22 @@ describe("the resource_metadata pointer follows the route", () => {
     expect(await challengeFor("/../../evil\"")).toBe(
       `${PUBLIC_URL}/.well-known/oauth-protected-resource`,
     );
+  });
+});
+
+// The OneDrive tools are listed per OAuth client: the client comes from the verified token only.
+describe("the client a token was issued to", () => {
+  it("is carried on the principal", () => {
+    expect(principalOf({ sub: "u-1", email: "p@example.test", client_id: "mcpc_listed" }, "t")).toEqual({
+      uid: "u-1", email: "p@example.test", token: "t", clientId: "mcpc_listed",
+    });
+  });
+
+  it.each([undefined, "", 7, ["mcpc_listed"]])("is absent when the claim is %j", (client_id) => {
+    expect(principalOf({ sub: "u-1", client_id } as never, "t")).toEqual({ uid: "u-1", email: undefined, token: "t" });
+  });
+
+  it("a token with no subject is still refused", () => {
+    expect(() => principalOf({ client_id: "mcpc_listed" }, "t")).toThrow();
   });
 });

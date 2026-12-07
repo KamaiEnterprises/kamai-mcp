@@ -1,0 +1,89 @@
+{
+  "project_id": "projEvalTower",
+  "project_name": "Eval Tower",
+  "blueprints": [
+    {
+      "blueprint_id": "bpEval_a",
+      "name": "Ground Floor",
+      "units": "metric",
+      "has_scale": true
+    }
+  ],
+  "group_by": [],
+  "groups": [
+    {
+      "count": 5,
+      "width_min": "80 cm wide",
+      "width_max": "150 cm wide",
+      "element_count": 5,
+      "element_ids": {
+        "bpEval_a": [
+          "d1",
+          "d2",
+          "d3",
+          "d4",
+          "d5"
+        ]
+      },
+      "element_ids_truncated": false
+    }
+  ],
+  "groups_total": 1,
+  "groups_truncated": false,
+  "total": {
+    "count": 5,
+    "count_is_partial": false
+  },
+  "excluded": [],
+  "excluded_counts": {},
+  "total_is_partial": false,
+  "notes": [
+    "Doors are counted once, on the architectural sheets; the electrical sheets were left out, as they redraw the same doors. To include them, ask for every sheet or name those sheets."
+  ],
+  "selection": "q1.eNodibsNgDAQQ3dxnYY2PRuwQBQCEiAcXX5CUXbnoLH9njs22A7vctgpDyxWUhKGwangWe4Mg6g7Co-5umthC6JOCDtpJf1cyfxU-1XVHC8d3xut",
+  "room_scope": {
+    "rule_version": "room-scope/5",
+    "narrowed": true,
+    "reason": null,
+    "kind": "openings",
+    "blueprint_ids": [
+      "bpEval_a"
+    ],
+    "left_out": [
+      "E"
+    ],
+    "kept_other": [],
+    "unclassified": [],
+    "pending": [],
+    "level": null,
+    "notes": [
+      {
+        "key": "architect_only",
+        "params": {
+          "left_out": [
+            "E"
+          ]
+        },
+        "text": {
+          "en": "Doors are counted once, on the architectural sheets; the electrical sheets were left out, as they redraw the same doors. To include them, ask for every sheet or name those sheets.",
+          "he": "הדלתות נספרו פעם אחת, בגיליונות האדריכלות; גיליונות חשמל לא נכללו, כי הם משרטטים שוב את אותן דלתות. כדי לכלול אותם בקשו את כל הגיליונות או ציינו אותם בשמם.",
+          "fr": "Les portes sont comptées une seule fois, sur les plans d'architecture ; les plans électricité ont été écartés, car ils redessinent les mêmes portes. Pour les inclure, demandez toutes les feuilles ou nommez ces plans."
+        }
+      }
+    ],
+    "left_out_sheets": {
+      "mep_redraw": [
+        "bpEval_b"
+      ]
+    },
+    "family": "doors",
+    "left_out_types": [
+      {
+        "type": "mep_redraw",
+        "sheets": [
+          "bpEval_b"
+        ]
+      }
+    ]
+  }
+}

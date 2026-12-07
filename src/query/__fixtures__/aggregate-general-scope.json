@@ -1,0 +1,99 @@
+{
+  "project_id": "projEvalTower",
+  "project_name": "Eval Tower",
+  "blueprints": [
+    {
+      "blueprint_id": "bpEval_a",
+      "name": "Ground Floor",
+      "units": "metric",
+      "has_scale": true
+    }
+  ],
+  "group_by": [],
+  "groups": [
+    {
+      "count": 4,
+      "area": "56.64 m²",
+      "perimeter": "58.40 m",
+      "element_count": 4,
+      "element_ids": {
+        "bpEval_a": [
+          "bath",
+          "kitchen",
+          "living",
+          "mitbach"
+        ]
+      },
+      "element_ids_truncated": false
+    }
+  ],
+  "groups_total": 1,
+  "groups_truncated": false,
+  "total": {
+    "count": 4,
+    "area": "56.64 m²",
+    "count_is_partial": false,
+    "area_is_partial": false
+  },
+  "excluded": [],
+  "excluded_counts": {},
+  "total_is_partial": false,
+  "notes": [
+    "Rooms are counted on the architectural sheets only; the electrical sheets were left out, as they usually redraw the same rooms. To include them, ask for every sheet or name those sheets.",
+    "General sheets (code and life-safety plans, cover or title sheets, drawing indexes, key or location plans) were left out, as they usually repeat rooms the architectural sheets already count: COVER SHEET."
+  ],
+  "selection": "q1.eNolijkOgCAURO8yNY0tvTfwAoSgiduQz2IM4e5-tZk3W8MM2-BdDgvlhoWQR0I32DR4ljPDIKqPwnWsbp94BdFOFthBwR9JL65kvsv1VVW1P-OPHWo",
+  "room_scope": {
+    "rule_version": "room-scope/7",
+    "narrowed": true,
+    "reason": null,
+    "kind": "rooms",
+    "blueprint_ids": [
+      "bpEval_a"
+    ],
+    "left_out": [
+      "E"
+    ],
+    "kept_other": [],
+    "unclassified": [],
+    "pending": [],
+    "level": null,
+    "notes": [
+      {
+        "key": "architect_only",
+        "params": {
+          "left_out": [
+            "E"
+          ]
+        },
+        "text": {
+          "en": "Rooms are counted on the architectural sheets only; the electrical sheets were left out, as they usually redraw the same rooms. To include them, ask for every sheet or name those sheets.",
+          "he": "החדרים נספרו בגיליונות האדריכלות בלבד; גיליונות חשמל לא נכללו, כי בדרך כלל הם משרטטים את אותם חדרים שוב. כדי לכלול אותם בקשו את כל הגיליונות או ציינו אותם בשמם.",
+          "fr": "Les pièces sont comptées sur les plans d'architecture seulement ; les plans électricité ont été écartés, car ils redessinent en général les mêmes pièces. Pour les inclure, demandez toutes les feuilles ou nommez ces plans."
+        }
+      },
+      {
+        "key": "general_sheet",
+        "params": {
+          "general_sheet": [
+            "bpEval_unscaled"
+          ]
+        },
+        "text": {
+          "en": "General sheets (code and life-safety plans, cover or title sheets, drawing indexes, key or location plans) were left out, as they usually repeat rooms the architectural sheets already count: COVER SHEET.",
+          "he": "גיליונות כלליים (תוכניות בטיחות אש ומילוט, דפי שער, רשימות גיליונות, תוכניות מפתח או סביבה) לא נכללו, כי בדרך כלל הם חוזרים על חדרים שכבר נספרו בגיליונות האדריכלות: COVER SHEET.",
+          "fr": "Les feuilles générales (plans de sécurité incendie et d'évacuation, pages de garde, index des plans, plans de repérage ou de situation) ont été écartées, car elles reprennent en général des pièces déjà comptées sur les plans d'architecture : COVER SHEET."
+        }
+      }
+    ],
+    "left_out_sheets": {
+      "general_sheet": [
+        "bpEval_unscaled"
+      ]
+    },
+    "rules": [
+      "discipline",
+      "general"
+    ]
+  }
+}

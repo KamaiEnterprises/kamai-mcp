@@ -1,5 +1,7 @@
 # kamai-mcp
 
+Hosted server: `https://mcp.kamai.io/mcp` (streamable HTTP, OAuth). Docs: https://kamai.io/developers/mcp
+
 Kamai's MCP server: tools and MCP Apps widgets for
 [Kamai](https://www.kamai.io) construction-blueprint projects, blueprints and
 takeoffs. It runs against Kamai's MCP API and validates access tokens issued by
@@ -22,6 +24,7 @@ Kamai's OAuth authorization server. It holds no Kamai secrets.
 | `list_jobs`, `get_job`, `cancel_job` | Processing jobs of a project |
 | `view_upload` | Upload panel for a blueprint PDF |
 | `ingest_blueprint_from_chat` | Import a PDF attached to a ChatGPT message (ChatGPT only) |
+| `find_onedrive_pdf`, `upload_from_onedrive` | Find a PDF in the OneDrive the user connected to Kamai and upload it (Microsoft 365 Copilot only, for the clients in `ONEDRIVE_CONNECT_CLIENT_IDS`) |
 | `open_kamai` | Open the Kamai app in a panel |
 
 With `KAMAI_QUERY_TOOLS=on` (see below):
@@ -34,6 +37,51 @@ With `KAMAI_QUERY_TOOLS=on` (see below):
 | `render_table` | A table panel whose rows highlight their elements on the plan |
 | `set_scale` | Set a blueprint's drawing scale |
 | `set_rotation` | Turn how a blueprint is shown (display only) |
+| `get_sheet_text` | The words printed on a sheet (labels, notes, dimensions, title block), each with its position and room |
+| `export` | A marked-up plan PDF or a table (xlsx, csv, pdf, png) as a temporary download link |
+| `edit_drawing` | Add, delete, retype, rename or refile elements on one sheet, as the Kamai viewer does |
+| `undo_edit` | Undo one `edit_drawing` batch |
+| `get_geometry` | Where elements are on a sheet, in `edit_drawing`'s frame |
+
+With `KAMAI_PRINTED_TABLES=on`, on top of the query tools:
+
+| Tool | What it does |
+|---|---|
+| `get_printed_tables` | Tables printed on a sheet (door and window schedules, finish schedules, legends) |
+
+With `KAMAI_MARKUPS=on`:
+
+| Tool | What it does |
+|---|---|
+| `list_markups`, `add_markup`, `update_markup`, `delete_markup` | Revision clouds, highlights and notes on a sheet, seen by the whole project |
+| `clip_markups` | A one-page PDF of one area of a sheet with its markups |
+
+With `KAMAI_VIEW_COMMANDS=on`:
+
+| Tool | What it does |
+|---|---|
+| `kamai_view` | Change what the Kamai panel open in this chat shows: a project or sheet, highlight, zoom, fit |
+
+With `KAMAI_REPROCESS=on`:
+
+| Tool | What it does |
+|---|---|
+| `quote_reprocess` | Step 1 of a Re-process: what would run again and what it would cost; runs and charges nothing |
+| `reprocess_sheets` | Step 2: runs exactly the quoted sheets, once, after the user said yes |
+
+With `KAMAI_INTEGRITY_TOOLS=on` (data-integrity phase 1, see below):
+
+| Tool | What it does |
+|---|---|
+| `set_opening_type` | Set what a door or window is (door, window or an exact type); its wall-surface pieces follow |
+| `set_opening_height` | Also takes door and window ids and a `sill`; on a converted sheet it writes the door or window once, in metres, and reports every piece |
+
+`list_elements` then marks the rows the API derives from another element `read_only` (with
+`source_id`, the door or window a piece follows), and `update_elements` / `move_elements` say
+what to edit when they refuse one. The query tools also learn the wall group: a `wall_group`
+filter and group key on `count_elements` / `find_elements`, and a per-group split on
+`calculate_wall_surface_area`. Without the flag every tool is advertised, and every answer and
+refusal handled, exactly as before.
 
 With `KAMAI_HOST_PROBE` on (the default on dev and debug, off in prod; see below):
 
@@ -46,7 +94,8 @@ blueprint contains.
 
 `list_projects`, `get_project`, `get_blueprint`, `request_blueprint_upload`,
 `finalize_blueprint_upload`, and with the query tools `get_table_row_elements` and
-`get_element_outlines`, and with the probe `report_host_probe`, are app-only: callable by the widgets, not advertised to the
+`get_element_outlines`, with the probe `report_host_probe`, and with `KAMAI_PANEL_SIGN_IN=on`
+`open_kamai_session`, are app-only: callable by the widgets, not advertised to the
 model.
 
 ## Run locally with your API key
@@ -95,6 +144,12 @@ starting, or every request will be refused with `invalid_token`.
 | `KAMAI_APP_ORIGINS` | Optional comma-separated extra origins `open_kamai` may frame; the first becomes the default |
 | `KAMAI_QUERY_TOOLS` | `on` registers the query tools. Only once the API layer serves `/v1/vocabulary` (401, not 404) |
 | `KAMAI_ROTATION` | `off` drops `set_rotation` from the query tools (on by default; needs an API layer that serves `PUT .../blueprints/{id}/rotation`) |
+| `KAMAI_PRINTED_TABLES` | `on` registers `get_printed_tables`, on top of the query tools |
+| `KAMAI_MARKUPS` | `on` registers the markup tools and `download_plan`'s `include_markups` |
+| `KAMAI_VIEW_COMMANDS` | `on` registers `kamai_view` (not on hosts that get `open_kamai` as a link card) |
+| `KAMAI_REPROCESS` | `on` registers `quote_reprocess` and `reprocess_sheets` |
+| `KAMAI_PANEL_SIGN_IN` | `on` registers `open_kamai_session`, which signs the framed Kamai app in |
+| `KAMAI_INTEGRITY_TOOLS` | `on` registers `set_opening_type` and the opening-aware words and inputs. Only where the API layer serves the data-integrity routes |
 | `KAMAI_HOST_PROBE` | `on` or `off` registers `probe_host` and `report_host_probe`. Unset, it is on when Cloud Run's `K_SERVICE` starts with `dev-` or `debug-`, off otherwise. Never in local mode |
 | `KAMAI_MCP_NO_INSTRUCTIONS` | `1` leaves the server instructions out, as claude.ai does; for evals |
 

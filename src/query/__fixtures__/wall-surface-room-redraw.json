@@ -1,0 +1,179 @@
+{
+  "project_id": "projRedrawScope",
+  "project_name": "Redraw scope",
+  "method": "perimeter_x_height",
+  "defaults": {
+    "room": "2.70 m",
+    "door": "2.10 m",
+    "window": "1.20 m"
+  },
+  "stated_heights": [
+    {
+      "kind": "room",
+      "value": 3.0,
+      "unit": "m",
+      "quote": "rooms are 3 m high"
+    }
+  ],
+  "rooms": [
+    {
+      "ref": "s32a16e:p1r0",
+      "id": "p1r0",
+      "blueprint_id": "bpRD_p1",
+      "blueprint_name": "LEVEL 1 FLOOR PLAN",
+      "name": "Net area: Room 0",
+      "basis": "perimeter",
+      "net_wall_area": "48.00 m²",
+      "gross_wall_area": "48.00 m²",
+      "opening_area": "0.00 m²",
+      "wall_run": "16.00 m",
+      "perimeter": "16.00 m",
+      "room_height": "3.00 m",
+      "room_height_source": "user",
+      "defaulted_heights": [],
+      "openings_left_undeducted_count": 0,
+      "missing_opening_width_count": 0,
+      "assumed_window_count": 0,
+      "note": "This sheet does not carry wall surfaces with the door/window type on them, so its wall area is measured from the room perimeter. Wall surfaces drawn by hand are measured only on a sheet whose detected ones do.",
+      "element_ids": {
+        "bpRD_p1": [
+          "p1r0"
+        ]
+      },
+      "element_count": 1,
+      "element_ids_truncated": false,
+      "opening_ids": {},
+      "opening_count": 0,
+      "opening_ids_truncated": false
+    },
+    {
+      "ref": "s32a16e:p1r1",
+      "id": "p1r1",
+      "blueprint_id": "bpRD_p1",
+      "blueprint_name": "LEVEL 1 FLOOR PLAN",
+      "name": "Net area: Room 1",
+      "basis": "perimeter",
+      "net_wall_area": "48.00 m²",
+      "gross_wall_area": "48.00 m²",
+      "opening_area": "0.00 m²",
+      "wall_run": "16.00 m",
+      "perimeter": "16.00 m",
+      "room_height": "3.00 m",
+      "room_height_source": "user",
+      "defaulted_heights": [],
+      "openings_left_undeducted_count": 0,
+      "missing_opening_width_count": 0,
+      "assumed_window_count": 0,
+      "note": "This sheet does not carry wall surfaces with the door/window type on them, so its wall area is measured from the room perimeter. Wall surfaces drawn by hand are measured only on a sheet whose detected ones do.",
+      "element_ids": {
+        "bpRD_p1": [
+          "p1r1"
+        ]
+      },
+      "element_count": 1,
+      "element_ids_truncated": false,
+      "opening_ids": {},
+      "opening_count": 0,
+      "opening_ids_truncated": false
+    },
+    {
+      "ref": "s32a16e:p1r2",
+      "id": "p1r2",
+      "blueprint_id": "bpRD_p1",
+      "blueprint_name": "LEVEL 1 FLOOR PLAN",
+      "name": "Net area: Room 2",
+      "basis": "perimeter",
+      "net_wall_area": "48.00 m²",
+      "gross_wall_area": "48.00 m²",
+      "opening_area": "0.00 m²",
+      "wall_run": "16.00 m",
+      "perimeter": "16.00 m",
+      "room_height": "3.00 m",
+      "room_height_source": "user",
+      "defaulted_heights": [],
+      "openings_left_undeducted_count": 0,
+      "missing_opening_width_count": 0,
+      "assumed_window_count": 0,
+      "note": "This sheet does not carry wall surfaces with the door/window type on them, so its wall area is measured from the room perimeter. Wall surfaces drawn by hand are measured only on a sheet whose detected ones do.",
+      "element_ids": {
+        "bpRD_p1": [
+          "p1r2"
+        ]
+      },
+      "element_count": 1,
+      "element_ids_truncated": false,
+      "opening_ids": {},
+      "opening_count": 0,
+      "opening_ids_truncated": false
+    },
+    {
+      "ref": "s5946ce:p2r0",
+      "id": "p2r0",
+      "blueprint_id": "bpRD_p2",
+      "blueprint_name": "LEVEL 2 FLOOR PLAN",
+      "name": "Net area: Room 0",
+      "basis": "perimeter",
+      "net_wall_area": "48.00 m²",
+      "gross_wall_area": "48.00 m²",
+      "opening_area": "0.00 m²",
+      "wall_run": "16.00 m",
+      "perimeter": "16.00 m",
+      "room_height": "3.00 m",
+      "room_height_source": "user",
+      "defaulted_heights": [],
+      "openings_left_undeducted_count": 0,
+      "missing_opening_width_count": 0,
+      "assumed_window_count": 0,
+      "note": "This sheet does not carry wall surfaces with the door/window type on them, so its wall area is measured from the room perimeter. Wall surfaces drawn by hand are measured only on a sheet whose detected ones do.",
+      "element_ids": {
+        "bpRD_p2": [
+          "p2r0"
+        ]
+      },
+      "element_count": 1,
+      "element_ids_truncated": false,
+      "opening_ids": {},
+      "opening_count": 0,
+      "opening_ids_truncated": false
+    },
+    {
+      "ref": "s5946ce:p2r1",
+      "id": "p2r1",
+      "blueprint_id": "bpRD_p2",
+      "blueprint_name": "LEVEL 2 FLOOR PLAN",
+      "name": "Net area: Room 1",
+      "basis": "perimeter",
+      "net_wall_area": "48.00 m²",
+      "gross_wall_area": "48.00 m²",
+      "opening_area": "0.00 m²",
+      "wall_run": "16.00 m",
+      "perimeter": "16.00 m",
+      "room_height": "3.00 m",
+      "room_height_source": "user",
+      "defaulted_heights": [],
+      "openings_left_undeducted_count": 0,
+      "missing_opening_width_count": 0,
+      "assumed_window_count": 0,
+      "note": "This sheet does not carry wall surfaces with the door/window type on them, so its wall area is measured from the room perimeter. Wall surfaces drawn by hand are measured only on a sheet whose detected ones do.",
+      "element_ids": {
+        "bpRD_p2": [
+          "p2r1"
+        ]
+      },
+      "element_count": 1,
+      "element_ids_truncated": false,
+      "opening_ids": {},
+      "opening_count": 0,
+      "opening_ids_truncated": false
+    }
+  ],
+  "unknown_room_refs": [],
+  "skipped_non_rooms": 0,
+  "total": {
+    "net_wall_area": "240.00 m²",
+    "rooms_measured": 5,
+    "rooms_failed": 0
+  },
+  "notes": [],
+  "selection": "w1.eNp1jksOwyAMRK-CvEYVVdQNx2hPgBIItCGmDiSKoty9hqrLbmb8eR75AA_6AEKM1d8FswXd-kUYsqITUfgwepBQ5pB5F7lczVSY6y7qPCUknibC590OZLZHj8kyQy2wiqvSm2xHpP2XDnz44saFeWB6An1TEtAxrP5GIugrG31tYciUjHWztdHKWj9q_gGTGUKj"
+}

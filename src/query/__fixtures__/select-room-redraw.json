@@ -1,0 +1,142 @@
+{
+  "project_id": "projRedrawScope",
+  "project_name": "Redraw scope",
+  "blueprints": [
+    {
+      "blueprint_id": "bpRD_p1",
+      "name": "LEVEL 1 FLOOR PLAN",
+      "units": "metric",
+      "has_scale": true
+    },
+    {
+      "blueprint_id": "bpRD_p2",
+      "name": "LEVEL 2 FLOOR PLAN",
+      "units": "metric",
+      "has_scale": true
+    }
+  ],
+  "rows": [
+    {
+      "ref": "s32a16e:p1r0",
+      "id": "p1r0",
+      "blueprint_id": "bpRD_p1",
+      "kind": "area",
+      "class": "room",
+      "name": "Net area: Room 0",
+      "folder": "Root",
+      "blueprint_discipline": "A",
+      "area": "16.00 m²",
+      "perimeter": "16.00 m"
+    },
+    {
+      "ref": "s32a16e:p1r1",
+      "id": "p1r1",
+      "blueprint_id": "bpRD_p1",
+      "kind": "area",
+      "class": "room",
+      "name": "Net area: Room 1",
+      "folder": "Root",
+      "blueprint_discipline": "A",
+      "area": "16.00 m²",
+      "perimeter": "16.00 m"
+    },
+    {
+      "ref": "s32a16e:p1r2",
+      "id": "p1r2",
+      "blueprint_id": "bpRD_p1",
+      "kind": "area",
+      "class": "room",
+      "name": "Net area: Room 2",
+      "folder": "Root",
+      "blueprint_discipline": "A",
+      "area": "16.00 m²",
+      "perimeter": "16.00 m"
+    },
+    {
+      "ref": "s5946ce:p2r0",
+      "id": "p2r0",
+      "blueprint_id": "bpRD_p2",
+      "kind": "area",
+      "class": "room",
+      "name": "Net area: Room 0",
+      "folder": "Root",
+      "blueprint_discipline": "A",
+      "area": "16.00 m²",
+      "perimeter": "16.00 m"
+    },
+    {
+      "ref": "s5946ce:p2r1",
+      "id": "p2r1",
+      "blueprint_id": "bpRD_p2",
+      "kind": "area",
+      "class": "room",
+      "name": "Net area: Room 1",
+      "folder": "Root",
+      "blueprint_discipline": "A",
+      "area": "16.00 m²",
+      "perimeter": "16.00 m"
+    }
+  ],
+  "total": 5,
+  "returned": 5,
+  "offset": 0,
+  "next_offset": null,
+  "excluded": [],
+  "excluded_counts": {},
+  "total_is_partial": false,
+  "notes": [
+    "Rooms are counted on the architectural sheets only; the electrical sheets were left out, as they usually redraw the same rooms. To include them, ask for every sheet or name those sheets.",
+    "Plans that draw a level again where its general floor plan is already counted (demolition, finish, signage, furniture, life-safety, power or enlarged plans) were left out: LEVEL 1 FINISH PLAN."
+  ],
+  "selection": "q1.eNolijkOgDAQA__iOgUUNHkGvCDKgTg32gQiFPF3Fmg8sj0VAbrCmuxH4gsaTLQl3AqLlDDtDgordNcoUBBZGOWJTHPvHZsyWIpeJCboVsA_kkjmyPQ-5ZtOyfsBpKAhQw",
+  "room_scope": {
+    "rule_version": "room-scope/6",
+    "narrowed": true,
+    "reason": null,
+    "kind": "rooms",
+    "blueprint_ids": [
+      "bpRD_p1",
+      "bpRD_p2"
+    ],
+    "left_out": [
+      "E"
+    ],
+    "kept_other": [],
+    "unclassified": [],
+    "pending": [],
+    "level": null,
+    "notes": [
+      {
+        "key": "architect_only",
+        "params": {
+          "left_out": [
+            "E"
+          ]
+        },
+        "text": {
+          "en": "Rooms are counted on the architectural sheets only; the electrical sheets were left out, as they usually redraw the same rooms. To include them, ask for every sheet or name those sheets.",
+          "he": "החדרים נספרו בגיליונות האדריכלות בלבד; גיליונות חשמל לא נכללו, כי בדרך כלל הם משרטטים את אותם חדרים שוב. כדי לכלול אותם בקשו את כל הגיליונות או ציינו אותם בשמם.",
+          "fr": "Les pièces sont comptées sur les plans d'architecture seulement ; les plans électricité ont été écartés, car ils redessinent en général les mêmes pièces. Pour les inclure, demandez toutes les feuilles ou nommez ces plans."
+        }
+      },
+      {
+        "key": "redraw_plan",
+        "params": {
+          "redraw_plan": [
+            "bpRD_f1"
+          ]
+        },
+        "text": {
+          "en": "Plans that draw a level again where its general floor plan is already counted (demolition, finish, signage, furniture, life-safety, power or enlarged plans) were left out: LEVEL 1 FINISH PLAN.",
+          "he": "תוכניות שמשרטטות שוב קומה שתוכנית הקומה הכללית שלה כבר נספרה (הריסה, גמר, שילוט, ריהוט, בטיחות, חשמל או תוכניות מוגדלות) לא נכללו: LEVEL 1 FINISH PLAN.",
+          "fr": "Les plans qui redessinent un niveau dont le plan d'étage général est déjà compté (démolition, finitions, signalétique, mobilier, sécurité incendie, électricité ou plans agrandis) ont été écartés : LEVEL 1 FINISH PLAN."
+        }
+      }
+    ],
+    "left_out_sheets": {
+      "finish_redraw": [
+        "bpRD_f1"
+      ]
+    }
+  }
+}

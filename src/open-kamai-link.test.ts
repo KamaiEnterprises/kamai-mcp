@@ -95,3 +95,75 @@ describe("open_kamai fails closed", () => {
     expect(result.content.map((c) => c.text ?? "").join(" ")).toContain("could not be opened just now");
   });
 });
+
+describe("open_kamai opens a given project or sheet", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const open = async (args: Record<string, unknown>, ua = "openai-mcp/1.0.0") => {
+    const client = await connect({ panelSignIn: true, openKamaiLink: new Set(["claude"]) }, { userAgent: ua, chatgpt: ua.startsWith("openai") });
+    return (await client.callTool({ name: "open_kamai", arguments: args })) as { isError?: boolean; content: Array<{ text?: string }> };
+  };
+
+  it("opens the projects list when no id is given, as before", async () => {
+    stubApi({ "GET /v1/me": { body: { uid: "u", app_links: true } } });
+    expect(structured(await open({})).url).toBe("https://app.kamai.io");
+  });
+
+  it("opens the sheet's own address, looking its project up", async () => {
+    const calls = stubApi({
+      "GET /v1/me": { body: { uid: "u", app_links: true } },
+      "GET /v1/blueprints/*": { body: { blueprint_id: "bp_1", project_id: "p1" } },
+    });
+    const result = structured(await open({ blueprint_id: "bp_1" }));
+    expect(result.url).toBe("https://app.kamai.io/projects/p1/bp_1");
+    expect(result.panel_sign_in).toBe(true);
+    expect(calls.map((c) => c.path)).toContain("/v1/blueprints/bp_1");
+  });
+
+  it("uses the given project without a lookup", async () => {
+    const calls = stubApi({ "GET /v1/me": { body: { uid: "u", app_links: true } } });
+    expect(structured(await open({ project_id: "p1", blueprint_id: "bp_1" })).url).toBe("https://app.kamai.io/projects/p1/bp_1");
+    expect(structured(await open({ project_id: "p1" })).url).toBe("https://app.kamai.io/projects/p1");
+    expect(calls.some((c) => c.path.startsWith("/v1/blueprints/"))).toBe(false);
+  });
+
+  it("gives Claude's link card the same address", async () => {
+    stubApi({ "GET /v1/me": { body: { uid: "u", app_links: true } } });
+    const result = structured(await open({ project_id: "p1", blueprint_id: "bp_1" }, "Claude-User"));
+    expect(result.open_in).toBe("link");
+    expect(result.url).toBe("https://app.kamai.io/projects/p1/bp_1");
+  });
+
+  it("opens nothing for a sheet the account cannot see", async () => {
+    stubApi({
+      "GET /v1/me": { body: { uid: "u", app_links: true } },
+      "GET /v1/blueprints/*": { status: 404, body: { detail: "Not Found" } },
+    });
+    expect((await open({ blueprint_id: "bp_other" })).isError).toBe(true);
+  });
+
+  it("refuses ids that could leave their path segment", async () => {
+    stubApi({ "GET /v1/me": { body: { uid: "u", app_links: true } } });
+    for (const bad of ["../admin", "p1/x", "p1?x=1", "p1#kamai_panel_code=x", "%2e%2e", "", "a".repeat(129)]) {
+      expect((await open({ project_id: bad })).isError).toBe(true);
+      expect((await open({ blueprint_id: bad })).isError).toBe(true);
+    }
+  });
+
+  it("opens nothing when the looked-up project id could leave its path segment", async () => {
+    for (const bad of ["p1/x", "..", "p1#kamai_panel_code=x", "p1?x=1"]) {
+      stubApi({
+        "GET /v1/me": { body: { uid: "u", app_links: true } },
+        "GET /v1/blueprints/*": { body: { blueprint_id: "bp_1", project_id: bad } },
+      });
+      expect((await open({ blueprint_id: "bp_1" })).isError, bad).toBe(true);
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("keeps the app link refusal ahead of the id lookup", async () => {
+    const calls = stubApi({ "GET /v1/me": { body: { uid: "u", app_links: false, notice: "No app links on this plan." } } });
+    const result = await open({ blueprint_id: "bp_1" });
+    expect(result.isError).toBe(true);
+    expect(calls.some((c) => c.path.startsWith("/v1/blueprints/"))).toBe(false);
+  });
+});

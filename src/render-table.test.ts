@@ -333,7 +333,7 @@ describe("render_table with authored rows", () => {
     expect(
       await refused({ selections: [COUNT], columns, rows: [{ cells: { type: "x" }, from: { s: 1 } }] }),
     ).toBe("Row 0: from.s is 1, but selections holds 1.");
-    expect(await refused({ columns, rows: [{ cells: { type: "x" }, from: { s: 0 } }] })).toMatch(/pass the selections/);
+    expect(await refused({ columns, rows: [{ cells: { type: "x" }, from: { s: 0 } }] })).toMatch(/it needs the selections it points into/);
   });
 
   it("refuses more than five selections", async () => {
@@ -342,7 +342,7 @@ describe("render_table with authored rows", () => {
 
   it("refuses both ways at once, neither way, and half of one", async () => {
     expect(await refused({ from_result: COUNT, columns, rows: [{ cells: { type: "x" } }] })).toMatch(/not both/);
-    expect(await refused({})).toMatch(/Pass from_result/);
+    expect(await refused({})).toMatch(/This needs from_result/);
     expect(await refused({ columns })).toMatch(/columns and rows go together/);
     expect(await refused({ from_result: COUNT, selections: [FIND] })).toMatch(/selections goes with rows/);
   });

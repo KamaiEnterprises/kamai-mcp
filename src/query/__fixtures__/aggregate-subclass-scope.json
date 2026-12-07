@@ -1,0 +1,152 @@
+{
+  "project_id": "projEvalTower",
+  "project_name": "Eval Tower",
+  "blueprints": [
+    {
+      "blueprint_id": "bpEval_a",
+      "name": "Ground Floor",
+      "units": "metric",
+      "has_scale": true
+    },
+    {
+      "blueprint_id": "bpEval_plumbing",
+      "name": "Plumbing",
+      "units": "metric",
+      "has_scale": true
+    }
+  ],
+  "group_by": [],
+  "groups": [
+    {
+      "count": 5,
+      "element_count": 5,
+      "element_ids": {
+        "bpEval_a": [
+          "sink1",
+          "toilet1"
+        ],
+        "bpEval_plumbing": [
+          "hob",
+          "shower",
+          "tub"
+        ]
+      },
+      "element_ids_truncated": false
+    }
+  ],
+  "groups_total": 1,
+  "groups_truncated": false,
+  "total": {
+    "count": 5,
+    "count_is_partial": false
+  },
+  "excluded": [],
+  "excluded_counts": {},
+  "total_is_partial": false,
+  "notes": [
+    "Toilets and sinks are counted once, without the electrical and plumbing sheets, as those sheets draw the same items again. To include them, ask for every sheet or name those sheets.",
+    "Bathtubs, showers and cooktops are counted on the plumbing sheets, since no architectural sheet draws them."
+  ],
+  "selection": "q1.eNolijsOgCAQRO8yNY0tvTfwAoSA8ROXLAtoiHd31Wbe_DoibId3EmbiCxZxOaVwyLgNNs2eyiEwSOoT0zpWt0_UAmvHHnZQ0I-sF1eE3qV9VVW9H1zzHrA",
+  "room_scope": {
+    "rule_version": "room-scope/9",
+    "narrowed": true,
+    "reason": null,
+    "kind": "fixtures",
+    "blueprint_ids": [
+      "bpEval_a",
+      "bpEval_plumbing"
+    ],
+    "left_out": [
+      "E",
+      "P"
+    ],
+    "kept_other": [],
+    "unclassified": [],
+    "pending": [],
+    "level": null,
+    "notes": [
+      {
+        "key": "architect_only",
+        "params": {
+          "left_out": [
+            "E",
+            "P"
+          ],
+          "items": [
+            "both"
+          ],
+          "units": [
+            "toilet",
+            "sink"
+          ]
+        },
+        "text": {
+          "en": "Toilets and sinks are counted once, without the electrical and plumbing sheets, as those sheets draw the same items again. To include them, ask for every sheet or name those sheets.",
+          "he": "אסלות וכיורים נספרו פעם אחת, ללא גיליונות חשמל ואינסטלציה, כי הם משרטטים שוב את אותם פריטים. כדי לכלול אותם בקשו את כל הגיליונות או ציינו אותם בשמם.",
+          "fr": "On compte les toilettes et les éviers une seule fois, sans les plans électricité et plomberie, car ces plans redessinent les mêmes éléments. Pour les inclure, demandez toutes les feuilles ou nommez ces plans."
+        }
+      },
+      {
+        "key": "subclass_discipline",
+        "params": {
+          "units": [
+            "bathtub",
+            "shower",
+            "cooktop"
+          ],
+          "subclass_discipline": [
+            "P"
+          ]
+        },
+        "text": {
+          "en": "Bathtubs, showers and cooktops are counted on the plumbing sheets, since no architectural sheet draws them.",
+          "he": "אמבטיות, מקלחות וכיריים נספרו בגיליונות אינסטלציה, כי לא נמצאו באף גיליון אדריכלות.",
+          "fr": "Les baignoires, les douches et les plaques de cuisson : décompte sur les feuilles de plomberie, car aucune feuille d'architecture n'en dessine."
+        }
+      }
+    ],
+    "left_out_sheets": {
+      "mep_redraw": [
+        "bpEval_b"
+      ]
+    },
+    "family": "fixtures",
+    "left_out_types": [
+      {
+        "type": "mep_redraw",
+        "sheets": [
+          "bpEval_b"
+        ]
+      }
+    ],
+    "rules": [
+      "openings",
+      "per_unit"
+    ],
+    "split": [
+      {
+        "units": [
+          "toilet",
+          "sink"
+        ],
+        "scope": "unit",
+        "sheets": [
+          "bpEval_a"
+        ]
+      },
+      {
+        "units": [
+          "bathtub",
+          "shower",
+          "cooktop"
+        ],
+        "scope": "discipline",
+        "discipline": "P",
+        "sheets": [
+          "bpEval_plumbing"
+        ]
+      }
+    ]
+  }
+}

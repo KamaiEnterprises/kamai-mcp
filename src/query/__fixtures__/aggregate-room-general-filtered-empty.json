@@ -1,0 +1,83 @@
+{
+  "project_id": "projGeneralFilter",
+  "project_name": "General filter",
+  "blueprints": [
+    {
+      "blueprint_id": "bpGK_a1",
+      "name": "LEVEL 1 FLOOR PLAN",
+      "units": "metric",
+      "has_scale": true
+    },
+    {
+      "blueprint_id": "bpGK_a2",
+      "name": "LEVEL 2 FLOOR PLAN",
+      "units": "metric",
+      "has_scale": true
+    },
+    {
+      "blueprint_id": "bpGK_g1",
+      "name": "COVER SHEET",
+      "units": "metric",
+      "has_scale": true
+    }
+  ],
+  "group_by": [],
+  "groups": [
+    {
+      "count": 1,
+      "area": "16.00 m²",
+      "perimeter": "16.00 m",
+      "element_count": 1,
+      "element_ids": {
+        "bpGK_g1": [
+          "g1r0"
+        ]
+      },
+      "element_ids_truncated": false
+    }
+  ],
+  "groups_total": 1,
+  "groups_truncated": false,
+  "total": {
+    "count": 1,
+    "area": "16.00 m²",
+    "count_is_partial": false,
+    "area_is_partial": false
+  },
+  "excluded": [
+    {
+      "blueprint_id": "bpGK_a1",
+      "name": "LEVEL 1 FLOOR PLAN",
+      "reason": "no_matching_elements"
+    },
+    {
+      "blueprint_id": "bpGK_a2",
+      "name": "LEVEL 2 FLOOR PLAN",
+      "reason": "no_matching_elements"
+    }
+  ],
+  "excluded_counts": {
+    "no_matching_elements": 2
+  },
+  "total_is_partial": false,
+  "notes": [],
+  "selection": "q1.eNoljDsOhFAMA-_immbbdwA4xio8hc8CCQoBhBB3JyyNxxpZPtEgncjk3KodSDDVaUEBoYm_WcWplyV8Td7hKjBEz7qKx2aOPpv-KhY2Gst-dLbw1iJ9AvrCXjwvtLo-g_2vtsjrBgIlKKA",
+  "room_scope": {
+    "rule_version": "room-scope/7",
+    "narrowed": false,
+    "reason": "nothing_to_leave_out",
+    "kind": null,
+    "blueprint_ids": null,
+    "left_out": [],
+    "kept_other": [],
+    "unclassified": [],
+    "pending": [],
+    "level": null,
+    "notes": [],
+    "redraw_skip": "filtered_query",
+    "rules": [
+      "discipline"
+    ],
+    "general_skip": "filtered_empty"
+  }
+}

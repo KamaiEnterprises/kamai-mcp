@@ -1,5 +1,5 @@
-import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/client";
+import { Client } from "@modelcontextprotocol/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { GEOMETRY_PAGE_MAX, RESULT_BUDGET, buildElementsPage, type FetchGeometry, type GeometryFilter } from "./elements.ts";
@@ -238,7 +238,7 @@ describe("list_elements measurements", () => {
     expect(page.needs_scale).toBe(true);
     expect(page.elements[0]?.area).toBeNull();
     expect(notes(page)).toMatch(/no scale/i);
-    expect(notes(page)).toMatch(/do not estimate/i);
+    expect(notes(page)).toMatch(/coordinates are drawing space, not metres, so they give no measurement/i);
   });
 
   it("flags a measurement taken against an unconfirmed scale", async () => {

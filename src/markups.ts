@@ -1,9 +1,11 @@
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 
 import { api, markupChangeSchema, markupClipSchema, markupListSchema, resolveProject } from "./api.ts";
+import type { MarkupChange } from "./api.ts";
 import { looseOutput } from "./loose.ts";
 import type { ToolContext } from "./query/context.ts";
+import { BLUEPRINT_ID_PARAM, PROJECT_ID_PARAM } from "./query/descriptions.ts";
 import { DESTRUCTIVE_IDEMPOTENT, READONLY, WRITE, text } from "./tool-kit.ts";
 
 // Markups: revision clouds, highlights and notes on a sheet. Pass-through: the API
@@ -14,12 +16,9 @@ const point = z.array(unit).length(2);
 const box = z.array(unit).length(4);
 
 const POSITIONS =
-  "Positions are fractions of the page from its top-left corner, 0..1 on each axis, the same as " +
-  "get_sheet_text's bbox: a box is [x0, y0, x1, y1], a point [x, y].";
+  "Positions are page fractions from the top-left, 0..1 on each axis, as get_sheet_text's bbox: box [x0, y0, x1, y1], point [x, y].";
 
-const NAMING =
-  "In replies, name a markup by what it is: its kind, a cloud's Δ number, a note's text and the room or element it points at. " +
-  "Its id and version are for update_markup and delete_markup, not for the user.";
+const NAMING = "Name a markup to the user by its kind, Δ number, text or what it points at, never by its id or version.";
 
 const STYLE = z
   .strictObject({
@@ -31,7 +30,18 @@ const STYLE = z
   .optional()
   .describe("Optional look: color #rrggbb, line width in points, opacity, font_size (notes only).");
 
-export function registerMarkupTools(server: McpServer, ctx: ToolContext): void {
+// font_size is a note's: models send it on clouds and highlights too, and the API refused those (48 times in a minute,
+// 2026-10-28). Dropped here instead of refused, so an existing call that sends it on a note is unchanged.
+function withNoteOnlyStyle<T extends { kind: string; style?: z.infer<typeof STYLE> }>(body: T): T {
+  if (body.kind === "note" || body.style?.font_size === undefined) return body;
+  const { font_size: _dropped, ...style } = body.style;
+  return { ...body, style: Object.keys(style).length ? style : undefined };
+}
+
+export function registerMarkupTools(server: McpServer, ctx: ToolContext, opts: { appLinks: boolean }): void {
+  // app_url reaches Copilot only: its store certification wants a link after each action; other hosts keep today's reply.
+  const change = (result: MarkupChange) => text(opts.appLinks ? result : withoutAppUrl(result));
+
   server.registerTool(
     "list_markups",
     {
@@ -39,8 +49,8 @@ export function registerMarkupTools(server: McpServer, ctx: ToolContext): void {
       description:
         "The markups drawn on a blueprint sheet: revision clouds (numbered Δ1, Δ2… per sheet), " +
         "highlights, and notes with an arrow. Everyone on the project sees them; `can_edit` says " +
-        `whether this user may change one. ${POSITIONS} ${NAMING}`,
-      inputSchema: { blueprint_id: z.string().min(1), project_id: z.string().min(1).optional() },
+        `whether this user may change one. Use this when the user asks what is marked up on a sheet. ${POSITIONS} ${NAMING}`,
+      inputSchema: { blueprint_id: z.string().min(1).describe(BLUEPRINT_ID_PARAM), project_id: z.string().min(1).optional().describe(PROJECT_ID_PARAM) },
       outputSchema: looseOutput(markupListSchema),
       annotations: READONLY,
     },
@@ -60,6 +70,7 @@ export function registerMarkupTools(server: McpServer, ctx: ToolContext): void {
       title: "Add a markup",
       description:
         "Draw a markup on a blueprint sheet; it is saved and the whole project sees it in the app. " +
+        "Use this when the user asks to cloud, highlight or note something on a sheet. " +
         "A cloud takes `box` (a revision cloud around that area, numbered Δ1, Δ2…) or `points` " +
         "(an outline). A highlight takes `points`, the line its see-through stroke follows. A note " +
         "takes `box` (where its text sits), `text`, and `pointer`, the spot its arrow points at; " +
@@ -67,8 +78,8 @@ export function registerMarkupTools(server: McpServer, ctx: ToolContext): void {
         `${POSITIONS} To place one next to something, read where it is first (get_sheet_text for ` +
         `printed words, the plan view for elements). ${NAMING}`,
       inputSchema: {
-        blueprint_id: z.string().min(1),
-        project_id: z.string().min(1).optional(),
+        blueprint_id: z.string().min(1).describe(BLUEPRINT_ID_PARAM),
+        project_id: z.string().min(1).optional().describe(PROJECT_ID_PARAM),
         kind: z.enum(["cloud", "highlight", "note"]),
         box: box.optional(),
         points: z.array(point).min(2).max(2000).optional(),
@@ -88,7 +99,7 @@ export function registerMarkupTools(server: McpServer, ctx: ToolContext): void {
     async ({ blueprint_id, project_id, ...body }) => {
       try {
         const projectId = await resolveProject(ctx.principal, blueprint_id, project_id);
-        return text(await api.createMarkup(ctx.principal, projectId, blueprint_id, defined(body)));
+        return change(await api.createMarkup(ctx.principal, projectId, blueprint_id, defined(withNoteOnlyStyle(body))));
       } catch (err) {
         ctx.fail(err, "add_markup");
       }
@@ -100,13 +111,13 @@ export function registerMarkupTools(server: McpServer, ctx: ToolContext): void {
     {
       title: "Change a markup",
       description:
-        "Move, reshape, restyle or retext a markup. Send its `version` from list_markups. When " +
+        "Move, reshape, restyle or retext a markup. Use this when the user asks to change one. Send its `version` from list_markups. When " +
         "someone changed it in between, the result's status is `conflict` with the markup as it " +
         "is now: apply the change to that version or tell the user. Only the markup's author or " +
         `the project owner can change it. ${POSITIONS} ${NAMING}`,
       inputSchema: {
-        blueprint_id: z.string().min(1),
-        project_id: z.string().min(1).optional(),
+        blueprint_id: z.string().min(1).describe(BLUEPRINT_ID_PARAM),
+        project_id: z.string().min(1).optional().describe(PROJECT_ID_PARAM),
         markup_id: z.string().min(1),
         version: z.number().int().min(1),
         box: box.optional(),
@@ -121,7 +132,7 @@ export function registerMarkupTools(server: McpServer, ctx: ToolContext): void {
     async ({ blueprint_id, project_id, markup_id, ...body }) => {
       try {
         const projectId = await resolveProject(ctx.principal, blueprint_id, project_id);
-        return text(await api.updateMarkup(ctx.principal, projectId, blueprint_id, markup_id, defined(body)));
+        return change(await api.updateMarkup(ctx.principal, projectId, blueprint_id, markup_id, defined(body)));
       } catch (err) {
         ctx.fail(err, "update_markup");
       }
@@ -133,12 +144,12 @@ export function registerMarkupTools(server: McpServer, ctx: ToolContext): void {
     {
       title: "Delete a markup",
       description:
-        "Remove a markup from the sheet for everyone on the project. Send its `version` from " +
+        "Remove a markup from the sheet for everyone on the project. Use this when the user asks to remove one. Send its `version` from " +
         "list_markups; a status of `conflict` means it changed in between. A cloud's Δ number is " +
         `not reused. Only the markup's author or the project owner can delete it. ${NAMING}`,
       inputSchema: {
-        blueprint_id: z.string().min(1),
-        project_id: z.string().min(1).optional(),
+        blueprint_id: z.string().min(1).describe(BLUEPRINT_ID_PARAM),
+        project_id: z.string().min(1).optional().describe(PROJECT_ID_PARAM),
         markup_id: z.string().min(1),
         version: z.number().int().min(1),
       },
@@ -148,7 +159,7 @@ export function registerMarkupTools(server: McpServer, ctx: ToolContext): void {
     async ({ blueprint_id, project_id, markup_id, version }) => {
       try {
         const projectId = await resolveProject(ctx.principal, blueprint_id, project_id);
-        return text(await api.deleteMarkup(ctx.principal, projectId, blueprint_id, markup_id, version));
+        return change(await api.deleteMarkup(ctx.principal, projectId, blueprint_id, markup_id, version));
       } catch (err) {
         ctx.fail(err, "delete_markup");
       }
@@ -160,23 +171,23 @@ export function registerMarkupTools(server: McpServer, ctx: ToolContext): void {
     {
       title: "Clip an area to a PDF",
       description:
-        "Make a one-page PDF (A4 or Letter) of one area of a sheet with its markups, a title block, " +
-        "a list of the notes and a small key plan, for sending to a subcontractor. Returns a " +
-        "temporary download link: give the user `url` as a link named by `file_name`, say it " +
-        "expires after `expires_in` seconds, and never download or open it yourself. The rest of " +
-        `the sheet stays inside the file, cropped out of view. ${POSITIONS}`,
+        "Make a one-page PDF (A4 or Letter) of one area of a sheet with its markups, a title block " +
+        "and a list of the notes. Use this when the user wants an area of a sheet as a file to send or print. " +
+        "The file holds only the area inside the box. Returns a temporary " +
+        "download link: give the user `url` as a link named by `file_name`, say it expires after " +
+        `\`expires_in\` seconds, and never download or open it yourself. ${POSITIONS}`,
       inputSchema: {
-        blueprint_id: z.string().min(1),
-        project_id: z.string().min(1).optional(),
+        blueprint_id: z.string().min(1).describe(BLUEPRINT_ID_PARAM),
+        project_id: z.string().min(1).optional().describe(PROJECT_ID_PARAM),
         box: box.describe("The area to clip, [x0, y0, x1, y1]."),
         page: z.enum(["A4", "Letter"]).optional(),
         notes: z.boolean().optional().describe("List the notes beside the drawing (default true)."),
-        key_plan: z.boolean().optional().describe("Show a small plan of the whole sheet with the area marked (default true)."),
+        key_plan: z.boolean().optional().describe("Not available yet; ignored."),
       },
       outputSchema: looseOutput(markupClipSchema),
       annotations: READONLY,
     },
-    async ({ blueprint_id, project_id, ...body }) => {
+    async ({ blueprint_id, project_id, key_plan: _ignored, ...body }) => {
       try {
         const projectId = await resolveProject(ctx.principal, blueprint_id, project_id);
         return text(await api.clipMarkups(ctx.principal, projectId, blueprint_id, defined(body)));
@@ -189,4 +200,8 @@ export function registerMarkupTools(server: McpServer, ctx: ToolContext): void {
 
 function defined(body: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(Object.entries(body).filter(([, v]) => v !== undefined));
+}
+
+function withoutAppUrl({ app_url: _drop, ...rest }: MarkupChange): MarkupChange {
+  return rest;
 }

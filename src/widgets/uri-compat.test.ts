@@ -1,5 +1,5 @@
-import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/client";
+import { Client } from "@modelcontextprotocol/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { buildServer } from "../server.ts";
@@ -47,7 +47,7 @@ describe("widget resource URIs", () => {
 
   it("serves the table widget at the current version, with GCS allowed for the plan image", async () => {
     const client = await connect();
-    expect(widgetUri("table")).toBe("ui://kamai/table@v33.html");
+    expect(widgetUri("table")).toBe("ui://kamai/table@v35.html");
     const result = await client.readResource({ uri: widgetUri("table") });
     expect(textOf(result)).toContain("<!doctype html>");
     const meta = result.contents[0]?._meta as { ui?: { csp?: { resourceDomains?: string[] } } } | undefined;

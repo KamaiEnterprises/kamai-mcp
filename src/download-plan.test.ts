@@ -86,7 +86,7 @@ describe("download_plan", () => {
 describe("the widget's download request for hosts that cannot call tools", () => {
   it("names the classes and the exact ids", () => {
     const text = downloadPrompt("Ground Floor", ["d1", "w2"], ["room"]);
-    expect(text).toContain('"Ground Floor"');
+    expect(text).toContain("of “Ground Floor” with");
     expect(text).toContain('highlight: ["room"]');
     expect(text).toContain('element_ids: ["d1","w2"]');
   });
@@ -107,6 +107,7 @@ describe("file link hand-over", () => {
     expect(content[1]).toEqual({ type: "text", text: handOver(exported.file_name, exported.url, 900) });
     expect(content[1]!.text).toContain(`[Ground Floor - marked.pdf](${exported.url})`);
     expect(content[1]!.text).toContain("15 min");
+    expect(content[1]!.text).toContain("a chat's code sandbox cannot reach it");
     expect(structured(result)).toEqual(exported);
   });
 

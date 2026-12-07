@@ -4,8 +4,8 @@ import { buildServer } from "../server.ts";
 import type { Vocabulary } from "./contract.ts";
 import snapshot from "./vocabulary.snapshot.json" with { type: "json" };
 import { VOCABULARY_TTL_MS, holdVocabulary, refreshVocabulary, resetVocabulary, vocabulary, vocabularySource } from "./vocabulary.ts";
-import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/client";
+import { Client } from "@modelcontextprotocol/client";
 
 const live = (over: Partial<Vocabulary> = {}) => ({ ...(snapshot as unknown as Vocabulary), ...over });
 
@@ -28,16 +28,26 @@ describe("vocabulary from the API", () => {
     expect(vocabulary().categories).toEqual(Object.keys(snapshot.categories));
     expect(vocabulary().classes).toEqual(snapshot.classes);
     expect(vocabulary().sub_classes).toEqual(snapshot.sub_classes);
-    expect(vocabulary().group_by).toEqual(snapshot.group_by);
+    expect(vocabulary().group_by).toEqual(snapshot.group_by.filter((k) => k !== "wall_group"));
     expect(vocabulary().order_by).toEqual(snapshot.order_by);
     expect(vocabulary().handing).toEqual(snapshot.handing);
   });
 
-  it("builds tool enums from the API's answer once read", async () => {
+  it("records wall_group as a text field and a group key", () => {
+    // The API layer derives it: a wall's texture group folder, which
+    // its wall surfaces take on every read.
+    expect(snapshot.group_by).toContain("wall_group");
+    // recorded, not advertised: the tool enums are pinned to the certified vocabulary
+    expect(vocabulary().group_by).not.toContain("wall_group");
+    expect(snapshot.fields.find((f) => f.name === "wall_group")?.kind).toBe("text");
+    expect(snapshot.order_by).not.toContain("wall_group");
+  });
+
+  it("reads the API's answer, and the tool enums stay certified", async () => {
     const categories = { ...snapshot.categories, stairs_and_lifts: snapshot.categories.doors };
     await refreshVocabulary(async () => live({ categories } as Partial<Vocabulary>), 0);
     expect(vocabularySource()).toBe("api");
-    expect(await categoryEnum()).toEqual(Object.keys(categories));
+    expect(await categoryEnum()).not.toContain("stairs_and_lifts");
   });
 
   it("keeps the last good lists when the API fails or answers an empty list", async () => {

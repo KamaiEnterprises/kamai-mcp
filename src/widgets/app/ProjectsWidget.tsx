@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ChevronDown, ChevronRight, FileText, FolderOpen, LoaderCircle } from "lucide-react";
 
+import { quoted } from "../../quote";
 import { callTool, updateModelContext } from "./bridge";
 import { asArray, blueprintName, isBlueprintReady, relativeTime } from "./format";
 import { BlueprintPanel } from "./BlueprintWidget";
@@ -108,7 +109,7 @@ export function ProjectsWidget({ data: provided }: { data?: ProjectsData | Proje
       });
       setSelected(result);
       void updateModelContext(
-        `Selected blueprint: ${blueprintName(blueprint)}\nProject: ${project.name}\nBlueprint id: ${blueprint.id}\nProject id: ${project.id}`,
+        `Selected blueprint: ${quoted(blueprint.name ?? "", "an unnamed blueprint")}\nProject: ${quoted(project.name ?? "", "an unnamed project")}\nBlueprint id: ${blueprint.id}\nProject id: ${project.id}`,
       );
     } catch (reason) {
       setError(reason instanceof Error ? reason : new Error("Could not open this blueprint."));
