@@ -46,13 +46,21 @@ none.
   on Google Cloud Storage, and Kamai processes it on its servers. Panels shown in chat load sheet
   images from the same storage. Download links for exports point to that storage and expire.
 - **Opening Kamai**: the "Open in Kamai" links and the Kamai app panel open `app.kamai.io`.
-- **Product analytics**: for each tool call, Kamai's server sends one usage event to its product
-  analytics (PostHog, through `t.kamai.io`, PostHog's EU region). The event carries your Kamai
-  user id, the tool's name, the kind of client, ids, the fixed option words a tool accepts,
-  numbers and true/false values, and of a result only its counts and flags. Any other text you
-  or Claude pass (names, questions, notes) is reduced to its length and script, an error to its
-  class, and a list to its length; tool results themselves are not sent. A call refused because of
-  your plan is recorded as its refusal code and the tool's name.
+- **Product analytics**: Kamai's server sends usage events to its product analytics (PostHog,
+  through `t.kamai.io`, PostHog's EU region).
+  - Events: connecting, listing tools, listing and loading a panel, each tool call, each error,
+    and a call refused because of your plan.
+  - Each event except a refusal: your Kamai user id; the client's name, version, user-agent and
+    kind; a session id; the protocol version; the server's name, version, build and URL; and,
+    except on an error event, the request's duration.
+  - Per event kind: on connecting, the capabilities your client declares; on listing tools, the
+    tool names; on a panel, its name; on a tool call or error, the tool's name and description
+    and the names of its arguments; a refusal carries only your Kamai user id, the client's kind, the refusal
+    code and the tool's name.
+  - Argument values: ids, the fixed option words a tool accepts, numbers and true/false values as
+    they are. Any other text you or Claude pass (names, questions, notes) is reduced to its length
+    and script, and a list to its length. Of a result only its counts and flags are sent, never
+    the result itself; an error is sent as its class only.
 - **Nothing else**: the skills send no data to any other service.
 
 Privacy policy: https://kamai.io/privacy-policy
