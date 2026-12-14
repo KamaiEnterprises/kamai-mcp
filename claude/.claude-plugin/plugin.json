@@ -1,0 +1,19 @@
+{
+  "name": "kamai",
+  "displayName": "Kamai",
+  "version": "1.0.0",
+  "description": "Construction takeoff from PDF drawings with Kamai: add a drawing to a Kamai project, then count doors, windows, rooms and fixtures, measure areas, wall lengths and wall surfaces, read sheet text and printed schedules, and export tables and marked-up plans, from a conversation.",
+  "author": {
+    "name": "Kamai",
+    "email": "contact@kamai.io",
+    "url": "https://kamai.io"
+  },
+  "homepage": "https://kamai.io/developers/mcp",
+  "repository": "https://github.com/KamaiEnterprises/kamai-mcp",
+  "license": "Apache-2.0",
+  "keywords": ["construction", "takeoff", "blueprints", "estimating", "quantities"],
+  "icon": "./assets/icon.png",
+  "documentationUrl": "https://kamai.io/developers/mcp",
+  "supportUrl": "https://kamai.io/support",
+  "privacyPolicyUrl": "https://kamai.io/privacy-policy"
+}
