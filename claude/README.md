@@ -46,14 +46,21 @@ none.
   on Google Cloud Storage, and Kamai processes it on its servers. Panels shown in chat load sheet
   images from the same storage. Download links for exports point to that storage and expire.
 - **Opening Kamai**: the "Open in Kamai" links and the Kamai app panel open `app.kamai.io`.
+- **Product analytics**: for each tool call, Kamai's server sends one usage event to its product
+  analytics (PostHog, through `t.kamai.io`, PostHog's EU region). The event carries your Kamai
+  user id, the tool's name, the kind of client, ids, the fixed option words a tool accepts,
+  numbers and true/false values, and of a result only its counts and flags. Any other text you
+  or Claude pass (names, questions, notes) is reduced to its length and script, an error to its
+  class, and a list to its length; tool results themselves are not sent. A call refused because of
+  your plan is recorded as its refusal code and the tool's name.
 - **Nothing else**: the skills send no data to any other service.
 
 Privacy policy: https://kamai.io/privacy-policy
 
 ## Requirements
 
-A Kamai account. How many pages you can add depends on your Kamai plan; when a request goes past
-it, Kamai's answer in the conversation says so.
+A Kamai account. Pages are billed to the account's plan or its organisation; when a request goes
+past what that allows, Kamai's answer in the conversation says so.
 
 ## Support
 

@@ -21,18 +21,19 @@ something outside that list.
 
 ## 2. Add the PDF
 
-- Call `view_upload` with the project's `project_id`. The user picks the PDF in that panel and
+- Call `view_upload` with the project's id: `id` from `create_project`, or `project_id` from
+  `list_blueprints`. The user picks the PDF in that panel and
   watches it process there. The tool's result is the panel's starting state: do not describe the
   project's contents or the upload's outcome from it.
-- If the host shows no panel (for example in a terminal), give the project's `app_url` as a link
-  named "Open in Kamai" and ask the user to add the PDF in the Kamai app, then tell you when it is
+- If the host shows no panel (for example in a terminal), give the `app_url` that `view_upload` or
+  `create_project` returned as a link named "Open in Kamai" and ask the user to add the PDF in the Kamai app, then tell you when it is
   in.
 - A PDF attached to this conversation cannot be passed to Kamai from here: use the panel or the
   Kamai app.
 
 ## 3. Wait until the sheets are ready
 
-Processing takes a few minutes per page, and a sheet's contents are incomplete until it is ready.
+A sheet's contents are incomplete until Kamai has finished processing it.
 
 - `list_blueprints` with `project_id` shows `ready` for each sheet of the project.
 - `list_jobs` with `project_id` shows each page's job, newest first, with status, progress and any

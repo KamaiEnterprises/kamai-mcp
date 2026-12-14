@@ -1,6 +1,6 @@
 ---
 name: takeoff-quantities
-description: Answer quantity questions on Kamai drawings and trace each number back to its elements on the sheet. Use when the user asks how many or how much of something is on their drawings (doors, windows, rooms, fixtures, wall length, floor area, paint or plaster area), wants a door or window schedule, a bill of quantities, or an Excel, CSV or PDF of takeoff results, or asks where a number came from.
+description: Answer quantity questions on Kamai drawings and trace each number back to its elements on the sheet. Use when the user asks how many or how much of something is on their drawings (doors, windows, rooms, fixtures, wall length, floor area, paint or plaster area), wants a door or window schedule built from Kamai's counts, a bill of quantities, or an Excel, CSV or PDF of takeoff results, or asks where a number came from.
 ---
 
 # Takeoff quantities with traceability
@@ -67,8 +67,10 @@ covers on the plan, never its surface.
 the table as text in the result, with no link:
 
 - A table: `project_id`, `selection` from the result, `format` `xlsx`, `pdf`, `png` or `csv`,
-  `language` the language you are writing in, `name` the file's title. Each row's elements are
-  numbered #N on the plan picture.
+  `language` the language you are writing in, `name` the file's title. A file that includes the
+  plan numbers each row's elements #N on it: `xlsx` (unless `include_plan: false`), `png`, and
+  `pdf` with `include_plan: true` (with `blueprint_ids` when the rows come from several sheets).
+  A `pdf` without it is the table alone.
 - A marked-up plan: `blueprint_id`, optionally `highlight` or `element_ids`; `legend: true` only
   when the user asks for a legend.
 - Give a link by its `file_name` and say when it expires. Do not open or download it yourself.
