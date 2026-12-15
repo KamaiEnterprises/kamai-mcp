@@ -25,7 +25,7 @@ change before a larger edit, and after each action give its `app_url` as a link 
 - `get_job` follows one job.
 - `cancel_job` cancels a whole upload, never a single page: cancelling one page's job cancels every
   page of that upload that is still pending or running. To stop the upload the user just started,
-  pass `latest_upload`'s `upload_id` as `job_id`. Before cancelling, tell the user that every
+  set `job_id` to `latest_upload`'s `upload_id`. Before cancelling, tell the user that every
   unfinished page of that upload stops. A finished or failed job cannot be cancelled, and work
   already running on Kamai's side may still complete. Cancel only when the user asks.
 
@@ -36,7 +36,7 @@ change before a larger edit, and after each action give its `app_url` as a link 
 3. `move_elements` moves elements or folders into a folder on the same sheet; moved elements take
    the folder's colour.
 4. `update_elements` renames or recolours elements or folders. It cannot change geometry.
-5. Pass `dry_run: true` first for a change to many elements and show the user what it would do.
+5. Set `dry_run: true` first for a change to many elements and show the user what it would do.
 
 Element ids come from `find_elements`, `count_elements` (`element_ids`), `list_elements` or
 `list_folders`.

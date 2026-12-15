@@ -12,7 +12,7 @@
   "repository": "https://github.com/KamaiEnterprises/kamai-mcp",
   "license": "Apache-2.0",
   "keywords": ["construction", "takeoff", "blueprints", "estimating", "quantities"],
-  "icon": "./assets/icon.png",
+  "icon": "./.claude-plugin/icon.png",
   "documentationUrl": "https://kamai.io/developers/mcp",
   "supportUrl": "https://kamai.io/support",
   "privacyPolicyUrl": "https://kamai.io/privacy-policy"
