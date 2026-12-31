@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "description": "Construction takeoff from PDF drawings with Kamai: add a drawing to a Kamai project, then count doors, windows, rooms and fixtures, measure areas, wall lengths and wall surfaces, read sheet text and printed schedules, and export tables and marked-up plans, from a conversation.",
   "author": {
-    "name": "Kamai",
+    "name": "Kamai Enterprises Ltd.",
     "email": "contact@kamai.io",
     "url": "https://kamai.io"
   },
